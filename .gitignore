@@ -1,0 +1,90 @@
+Windows PowerShell
+Copyright (C) Microsoft Corporation. Tous droits réservés.
+
+Installez la dernière version de PowerShell pour de nouvelles fonctionnalités et améliorations ! https://aka.ms/PSWindows
+
+PS C:\PROJECT-GED-ALEXSYS\QualiGEDMaster-Plateforme-PROJECT-DEV> git remote add origin https://github.com/MariamChtioui/QualiGEDMaster-Plateforme-PROJECT-DEV.git
+PS C:\PROJECT-GED-ALEXSYS\QualiGEDMaster-Plateforme-PROJECT-DEV> git branch -M main
+PS C:\PROJECT-GED-ALEXSYS\QualiGEDMaster-Plateforme-PROJECT-DEV> git push -u origin main
+error: src refspec main does not match any
+error: failed to push some refs to 'https://github.com/MariamChtioui/QualiGEDMaster-Plateforme-PROJECT-DEV.git'
+PS C:\PROJECT-GED-ALEXSYS\QualiGEDMaster-Plateforme-PROJECT-DEV> git branch -M main     
+PS C:\PROJECT-GED-ALEXSYS\QualiGEDMaster-Plateforme-PROJECT-DEV> git push -u origin main
+error: src refspec main does not match any
+error: failed to push some refs to 'https://github.com/MariamChtioui/QualiGEDMaster-Plateforme-PROJECT-DEV.git'
+PS C:\PROJECT-GED-ALEXSYS\QualiGEDMaster-Plateforme-PROJECT-DEV> 
+
+HELP.md
+target/
+.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+### STS ###
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+
+### IntelliJ IDEA ###
+.idea
+*.iws
+*.iml
+*.ipr
+
+### NetBeans ###
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+build/
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+### VS Code ###
+.vscode/
+
+### Node ###
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+package-lock.json
+pnpm-lock.yaml
+
+### Frontend ###
+qualigedmaster-frontend/node_modules/
+qualigedmaster-frontend/dist/
+qualigedmaster-frontend/.angular/
+
+### Large Files ###
+*.jar
+*.war
+*.ear
+*.zip
+*.tar.gz
+*.rar
+*.7z
+*.exe
+*.dll
+*.so
+*.dylib
+*.bin
+*.dat
+*.db
+*.sqlite
+*.sqlite3
+*.log
+*.tmp
+*.temp
+*.cache
+*.bak
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db

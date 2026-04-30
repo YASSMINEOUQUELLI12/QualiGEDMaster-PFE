@@ -1,0 +1,133 @@
+<div class="dashboard-layout">
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <div class="logo-box">
+        <img src="/assets/logo.jpg" alt="Logo" class="logo">
+      </div>
+      <span class="brand-name">QualiGEDMaster</span>
+    </div>
+
+    <nav class="sidebar-nav">
+      <a href="#" class="nav-item active">
+        <span class="nav-icon">📊</span>
+        <span class="nav-label">Tableau de bord</span>
+      </a>
+      <a href="#" class="nav-item">
+        <span class="nav-icon">📄</span>
+        <span class="nav-label">Documents</span>
+      </a>
+      <a href="#" class="nav-item">
+        <span class="nav-icon">📁</span>
+        <span class="nav-label">Dossiers</span>
+      </a>
+      <a href="#" class="nav-item">
+        <span class="nav-icon">🤝</span>
+        <span class="nav-label">Partages</span>
+      </a>
+      <a href="#" class="nav-item">
+        <span class="nav-icon">✅</span>
+        <span class="nav-label">Tâches</span>
+      </a>
+      <a href="#" class="nav-item">
+        <span class="nav-icon">📦</span>
+        <span class="nav-label">Archives</span>
+      </a>
+      <a href="#" class="nav-item">
+        <span class="nav-icon">🗑️</span>
+        <span class="nav-label">Corbeille</span>
+      </a>
+      <div class="nav-spacer"></div>
+      <a href="#" class="nav-item">
+        <span class="nav-icon">⚙️</span>
+        <span class="nav-label">Paramètres</span>
+      </a>
+    </nav>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="main-content">
+    <!-- Navbar -->
+    <header class="navbar">
+      <div class="search-bar">
+        <span class="search-icon">🔍</span>
+        <input type="text" placeholder="Rechercher un document, dossier...">
+      </div>
+      <div class="navbar-right">
+        <button class="nav-btn">🔔</button>
+        <button class="nav-btn">❓</button>
+        <div class="user-profile">
+          <div class="avatar">{{ userInitials }}</div>
+          <div class="user-info">
+            <span class="user-name">{{ userFullName }}</span>
+            <span class="user-role">{{ userRole }}</span>
+          </div>
+        </div>
+        <button class="btn-logout-minimal" (click)="logout()">Déconnexion</button>
+      </div>
+    </header>
+
+    <!-- Content -->
+    <div class="content-wrapper">
+      <div class="content-header">
+        <h1>Tableau de bord</h1>
+        <p>Bienvenue, {{ userFullName }} ! Voici un aperçu de votre activité.</p>
+      </div>
+
+      <!-- Stats Grid -->
+      <div class="stats-grid">
+        <div class="stat-card" *ngFor="let stat of stats">
+          <div class="stat-icon-box">{{ stat.icon }}</div>
+          <div class="stat-details">
+            <span class="stat-label">{{ stat.label }}</span>
+            <span class="stat-value">{{ stat.value }}</span>
+            <span class="stat-trend" [class.up]="stat.trend === 'up'">{{ stat.change }} ce mois</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Charts & Tables -->
+      <div class="dashboard-grid">
+        <!-- Main Chart Section -->
+        <section class="chart-section">
+          <div class="section-header">
+            <h3>Évolution des documents</h3>
+            <select class="period-select">
+              <option>Cette année</option>
+              <option>Ce mois</option>
+            </select>
+          </div>
+          <div class="chart-placeholder">
+            <!-- Simuler le graphique de l'image -->
+            <div class="mock-chart">
+              <div class="chart-line gold"></div>
+              <div class="chart-line brown"></div>
+              <div class="chart-legend">
+                <span class="legend-item"><i class="dot gold"></i> Documents ajoutés</span>
+                <span class="legend-item"><i class="dot brown"></i> Documents consultés</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Recent Documents -->
+        <section class="docs-section">
+          <div class="section-header">
+            <h3>Documents récents</h3>
+            <a href="#" class="view-all">Voir tout</a>
+          </div>
+          <div class="docs-list">
+            <div class="doc-item" *ngFor="let doc of recentDocuments">
+              <span class="doc-file-icon">{{ getFileIcon(doc.type) }}</span>
+              <div class="doc-info">
+                <span class="doc-name">{{ doc.name }}</span>
+                <span class="doc-meta">{{ doc.status }} • Ajouté il y a {{ doc.date }}</span>
+              </div>
+              <button class="doc-more">⋮</button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
