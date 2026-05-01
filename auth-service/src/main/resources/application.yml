@@ -2,11 +2,8 @@ spring:
   application:
     name: auth-service
   datasource:
-    url: jdbc:mysql://localhost:3307/auth-service-db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
     username: root
-    password: root
   jpa:
-    database-platform: org.hibernate.dialect.MariaDBDialect
     hibernate:
       ddl-auto: update
     show-sql: true
