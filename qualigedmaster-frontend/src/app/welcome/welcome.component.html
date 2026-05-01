@@ -1,0 +1,43 @@
+<div class="page-wrapper">
+  <div class="welcome-card">
+    <!-- Section Gauche: Branding -->
+    <div class="card-left">
+      <div class="branding">
+        <div class="logo-box">
+          <img src="/assets/logo.jpg" alt="Logo" class="logo">
+        </div>
+        <h1 class="brand-title">QualiGEDMaster</h1>
+        <p class="brand-subtitle">Votre solution de gestion documentaire</p>
+        <p class="brand-desc">Gérez, organisez et consultez vos documents de manière sécurisée et efficace. QualiGEDMaster vous offre une plateforme complète pour la gestion documentaire professionnelle.</p>
+      </div>
+      <div class="preview-image">
+        <img src="/assets/doc.jpg" alt="Aperçu" class="doc-img">
+      </div>
+    </div>
+
+    <!-- Section Droite: Bienvenue -->
+    <div class="card-right">
+      <div class="welcome-content">
+        <div class="content-header">
+          <h2 class="content-title">Bienvenue</h2>
+          <p class="content-subtitle">Commencez à utiliser QualiGEDMaster pour simplifier la gestion de vos documents. Accédez à tous vos fichiers de manière sécurisée depuis n'importe où.</p>
+        </div>
+
+        <div class="action-buttons">
+          <a routerLink="/login" class="btn-primary">Se connecter</a>
+          <a routerLink="/register" class="btn-outline">Créer un compte</a>
+        </div>
+
+        <div class="features-section">
+          <h3 class="features-title">FONCTIONNALITÉS</h3>
+          <ul class="features-list">
+            <li *ngFor="let feature of features">
+              <span class="check-icon">✓</span>
+              {{ feature }}
+            </li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
