@@ -1,5 +1,6 @@
 package com.qualiged.auth.service;
 
+import com.qualiged.auth.client.UserServiceClient;
 import com.qualiged.auth.dto.AuthResponse;
 import com.qualiged.auth.dto.LoginRequest;
 import com.qualiged.auth.dto.RegisterRequest;
@@ -12,7 +13,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.client.RestTemplate;
 
 import java.time.LocalDateTime;
 
@@ -25,7 +25,7 @@ public class UserService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtUtil jwtUtil;
-    private final RestTemplate restTemplate;
+    private final UserServiceClient userServiceClient;
 
     @Transactional
     public AuthResponse register(RegisterRequest request) {
@@ -158,11 +158,10 @@ public class UserService {
      */
     private User syncUserFromUserService(String email, String password) {
         try {
-            log.info("Fetching user from user-service: {}", email);
+            log.info("Fetching user from user-service via Feign: {}", email);
             
-            // Call user-service to get user details
-            String userServiceUrl = "http://localhost:8082/users/email/" + email;
-            UserSyncDto userDto = restTemplate.getForObject(userServiceUrl, UserSyncDto.class);
+            // Call user-service to get user details using Feign client
+            UserSyncDto userDto = userServiceClient.getUserByEmail(email);
             
             if (userDto == null) {
                 log.warn("User not found in user-service: {}", email);
