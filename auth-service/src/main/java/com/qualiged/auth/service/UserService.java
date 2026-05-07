@@ -38,9 +38,16 @@ public class UserService {
         user.setLastName(request.getLastName());
         user.setEmail(request.getEmail());
         user.setPassword(passwordEncoder.encode(request.getPassword()));
+        user.setUsername(request.getUsername());
+        user.setPhone(request.getPhone());
+        user.setDepartment(request.getDepartment());
+        user.setJobTitle(request.getJobTitle());
         user.setActive(true);
 
         User savedUser = userRepository.save(user);
+
+        // Sync user to user-service
+        syncUserToUserService(savedUser);
 
         String token = jwtUtil.generateToken(savedUser.getEmail(), savedUser.getId(), savedUser.getEmail(), savedUser.getRole().toString());
 
@@ -51,6 +58,7 @@ public class UserService {
                 .email(savedUser.getEmail())
                 .firstName(savedUser.getFirstName())
                 .lastName(savedUser.getLastName())
+                .role(savedUser.getRole().toString())
                 .message("Registration successful")
                 .build();
     }
@@ -137,6 +145,10 @@ public class UserService {
                 authUser.setPassword(userDto.getPassword());
                 authUser.setFirstName(userDto.getFirstName());
                 authUser.setLastName(userDto.getLastName());
+                authUser.setUsername(userDto.getUsername());
+                authUser.setPhone(userDto.getPhone());
+                authUser.setDepartment(userDto.getDepartment());
+                authUser.setJobTitle(userDto.getJobTitle());
                 authUser.setRole(userDto.getRole());
                 authUser.setActive(userDto.getActive() != null ? userDto.getActive() : true);
                 authUser.setCreatedAt(java.time.LocalDateTime.now());
@@ -186,6 +198,35 @@ public class UserService {
         } catch (Exception e) {
             log.error("Error fetching user from user-service: {}", e.getMessage());
             return null;
+        }
+    }
+
+    /**
+     * Sync user to user-service after registration.
+     */
+    private void syncUserToUserService(User user) {
+        try {
+            log.info("Syncing user to user-service: {}", user.getEmail());
+            
+            UserSyncDto userDto = new UserSyncDto();
+            userDto.setEmail(user.getEmail());
+            userDto.setPassword(user.getPassword());
+            userDto.setFirstName(user.getFirstName());
+            userDto.setLastName(user.getLastName());
+            userDto.setUsername(user.getUsername());
+            userDto.setPhone(user.getPhone());
+            userDto.setDepartment(user.getDepartment());
+            userDto.setJobTitle(user.getJobTitle());
+            userDto.setRole(user.getRole());
+            userDto.setActive(user.isActive());
+            
+            // Call user-service to create user
+            userServiceClient.createUser(userDto);
+            log.info("User synced successfully to user-service: {}", user.getEmail());
+            
+        } catch (Exception e) {
+            log.error("Error syncing user to user-service: {}", e.getMessage());
+            // Don't throw exception here - user is already saved in auth-service
         }
     }
 }
