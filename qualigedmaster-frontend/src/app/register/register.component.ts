@@ -17,6 +17,10 @@ export class RegisterComponent {
   email: string = '';
   password: string = '';
   confirmPassword: string = '';
+  username: string = '';
+  phone: string = '';
+  department: string = '';
+  jobTitle: string = '';
   termsAccepted: boolean = false;
   errorMessage: string = '';
   showPassword: boolean = false;
@@ -46,7 +50,11 @@ export class RegisterComponent {
       firstName: this.firstName,
       lastName: this.lastName,
       email: this.email,
-      password: this.password
+      password: this.password,
+      username: this.username,
+      phone: this.phone,
+      department: this.department,
+      jobTitle: this.jobTitle
     };
 
     console.log('Sending register request:', registerData);

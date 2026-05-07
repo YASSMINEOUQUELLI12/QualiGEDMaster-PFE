@@ -13,6 +13,10 @@ public class UserSyncDto {
     private String lastName;
     private String email;
     private String password;
+    private String username;
+    private String phone;
+    private String department;
+    private String jobTitle;
     private Role role;
     private Boolean active;
 }
