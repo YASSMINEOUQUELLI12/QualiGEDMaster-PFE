@@ -7,6 +7,10 @@ export interface RegisterRequest {
   lastName: string;
   email: string;
   password: string;
+  username?: string;
+  phone?: string;
+  department?: string;
+  jobTitle?: string;
 }
 
 export interface LoginRequest {

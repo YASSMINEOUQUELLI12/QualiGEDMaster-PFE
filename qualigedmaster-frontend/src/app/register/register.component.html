@@ -69,6 +69,58 @@
             >
           </div>
 
+          <div class="form-row">
+            <div class="form-group">
+              <label for="username">Nom d'utilisateur</label>
+              <input
+                type="text"
+                id="username"
+                class="form-input"
+                [(ngModel)]="username"
+                name="username"
+                placeholder="Choisissez un nom d'utilisateur"
+              >
+            </div>
+
+            <div class="form-group">
+              <label for="phone">Téléphone</label>
+              <input
+                type="tel"
+                id="phone"
+                class="form-input"
+                [(ngModel)]="phone"
+                name="phone"
+                placeholder="Votre numéro de téléphone"
+              >
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="department">Département</label>
+              <input
+                type="text"
+                id="department"
+                class="form-input"
+                [(ngModel)]="department"
+                name="department"
+                placeholder="Votre département"
+              >
+            </div>
+
+            <div class="form-group">
+              <label for="jobTitle">Fonction</label>
+              <input
+                type="text"
+                id="jobTitle"
+                class="form-input"
+                [(ngModel)]="jobTitle"
+                name="jobTitle"
+                placeholder="Votre fonction/poste"
+              >
+            </div>
+          </div>
+
           <div class="form-group">
             <label for="password">Mot de passe</label>
             <div class="password-wrapper">
