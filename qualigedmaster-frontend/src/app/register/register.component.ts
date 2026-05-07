@@ -61,9 +61,14 @@ export class RegisterComponent {
 
     this.authService.register(registerData).subscribe({
       next: (response) => {
-        console.log('Register success! Token:', response.token);
+        console.log('Register success!', response);
         this.isLoading = false;
-        this.router.navigate(['/login']);
+        // Show success message about pending approval
+        this.router.navigate(['/login'], {
+          queryParams: {
+            message: 'Votre inscription a été enregistrée. Veuillez attendre l\'approbation de l\'administrateur avant de vous connecter.'
+          }
+        });
       },
       error: (error) => {
         console.error('Register error:', error);

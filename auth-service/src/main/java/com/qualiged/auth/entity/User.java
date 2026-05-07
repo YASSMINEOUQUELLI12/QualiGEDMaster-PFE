@@ -47,7 +47,10 @@ public class User {
     private Role role = Role.USER;
 
     @Column(nullable = false)
-    private boolean active = true;
+    private boolean active = false;
+
+    @Column(nullable = false)
+    private boolean pendingApproval = true;
 
     public boolean isActive() {
         return active;
@@ -55,6 +58,14 @@ public class User {
 
     public void setActive(boolean active) {
         this.active = active;
+    }
+
+    public boolean isPendingApproval() {
+        return pendingApproval;
+    }
+
+    public void setPendingApproval(boolean pendingApproval) {
+        this.pendingApproval = pendingApproval;
     }
 
     @Column(nullable = false)

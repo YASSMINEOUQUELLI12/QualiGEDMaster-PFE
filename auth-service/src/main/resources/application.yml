@@ -10,6 +10,12 @@ spring:
     hibernate:
       ddl-auto: update
     show-sql: true
+  kafka:
+    bootstrap-servers: localhost:9092
+    producer:
+      retries: 3
+      acks: all
+      enable-idempotence: true
 
 server:
   port: 8081
@@ -18,3 +24,8 @@ server:
 jwt:
   secret: qualigedSecretKey2024QualiGEDMasterPlateformeProjectJWTSecretKey
   expiration: 86400000
+
+# Kafka Topics
+kafka:
+  topic:
+    notifications: notifications

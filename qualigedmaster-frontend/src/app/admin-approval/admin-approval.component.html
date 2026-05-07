@@ -1,0 +1,206 @@
+<div class="admin-approval-container">
+  <div class="header">
+    <h1>Approbation des inscriptions</h1>
+    <p class="subtitle">Gérez les nouvelles demandes d'inscription des utilisateurs</p>
+  </div>
+
+  <!-- Messages -->
+  <div class="alert alert-success" *ngIf="successMessage">
+    <i class="icon-check"></i>
+    {{ successMessage }}
+  </div>
+
+  <div class="alert alert-error" *ngIf="errorMessage">
+    <i class="icon-error"></i>
+    {{ errorMessage }}
+  </div>
+
+  <!-- Loading -->
+  <div class="loading-container" *ngIf="isLoading && !pendingUsers.length">
+    <div class="spinner"></div>
+    <p>Chargement des utilisateurs en attente...</p>
+  </div>
+
+  <!-- Empty State -->
+  <div class="empty-state" *ngIf="!isLoading && pendingUsers.length === 0">
+    <div class="empty-icon">✓</div>
+    <h3>Aucune inscription en attente</h3>
+    <p>Toutes les demandes d'inscription ont été traitées.</p>
+  </div>
+
+  <!-- Users List -->
+  <div class="users-grid" *ngIf="pendingUsers.length > 0">
+    <div class="user-card" *ngFor="let user of pendingUsers">
+      <div class="user-header">
+        <div class="user-avatar">
+          {{ user.firstName[0] }}{{ user.lastName[0] }}
+        </div>
+        <div class="user-info">
+          <h3>{{ user.firstName }} {{ user.lastName }}</h3>
+          <p class="user-email">{{ user.email }}</p>
+          <span class="badge badge-pending">En attente</span>
+        </div>
+      </div>
+
+      <div class="user-details">
+        <div class="detail-row">
+          <span class="label">Nom d'utilisateur:</span>
+          <span class="value">{{ user.username || '-' }}</span>
+        </div>
+        <div class="detail-row">
+          <span class="label">Téléphone:</span>
+          <span class="value">{{ user.phone || '-' }}</span>
+        </div>
+        <div class="detail-row">
+          <span class="label">Département:</span>
+          <span class="value">{{ user.department || '-' }}</span>
+        </div>
+        <div class="detail-row">
+          <span class="label">Poste:</span>
+          <span class="value">{{ user.jobTitle || '-' }}</span>
+        </div>
+        <div class="detail-row">
+          <span class="label">Date d'inscription:</span>
+          <span class="value">{{ formatDate(user.createdAt) }}</span>
+        </div>
+      </div>
+
+      <div class="user-actions">
+        <button class="btn btn-details" (click)="openDetailsModal(user)">
+          Détails
+        </button>
+        <button class="btn btn-reject" (click)="openRejectModal(user)">
+          Refuser
+        </button>
+        <button class="btn btn-approve" (click)="openApproveModal(user)">
+          Approuver
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Approve Modal -->
+<div class="modal-overlay" *ngIf="showApproveModal" (click)="closeModals()">
+  <div class="modal-content" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <h2>Approuver l'utilisateur</h2>
+      <button class="btn-close" (click)="closeModals()">×</button>
+    </div>
+    <div class="modal-body" *ngIf="selectedUser">
+      <p>Vous êtes sur le point d'approuver <strong>{{ selectedUser.firstName }} {{ selectedUser.lastName }}</strong>.</p>
+      
+      <div class="form-group">
+        <label for="role">Attribuer un rôle :</label>
+        <select id="role" [(ngModel)]="selectedRole" class="form-control">
+          <option value="USER">Utilisateur</option>
+          <option value="ADMIN">Administrateur</option>
+          <option value="AUDITEUR">Auditeur</option>
+        </select>
+      </div>
+
+      <div class="info-box">
+        <p><strong>Email:</strong> {{ selectedUser.email }}</p>
+        <p><strong>Département:</strong> {{ selectedUser.department || 'Non spécifié' }}</p>
+        <p><strong>Poste:</strong> {{ selectedUser.jobTitle || 'Non spécifié' }}</p>
+      </div>
+
+      <p class="warning-text">
+        <i class="icon-warning"></i>
+        L'utilisateur recevra un email de confirmation et pourra se connecter immédiatement.
+      </p>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" (click)="closeModals()">Annuler</button>
+      <button class="btn btn-primary" (click)="approveUser()" [disabled]="isLoading">
+        <span *ngIf="isLoading">Traitement...</span>
+        <span *ngIf="!isLoading">Confirmer l'approbation</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Reject Modal -->
+<div class="modal-overlay" *ngIf="showRejectModal" (click)="closeModals()">
+  <div class="modal-content" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <h2>Refuser l'utilisateur</h2>
+      <button class="btn-close" (click)="closeModals()">×</button>
+    </div>
+    <div class="modal-body" *ngIf="selectedUser">
+      <p>Vous êtes sur le point de refuser l'inscription de <strong>{{ selectedUser.firstName }} {{ selectedUser.lastName }}</strong>.</p>
+      
+      <div class="form-group">
+        <label for="reason">Motif du refus (optionnel) :</label>
+        <textarea 
+          id="reason" 
+          [(ngModel)]="rejectReason" 
+          class="form-control" 
+          rows="3"
+          placeholder="Expliquez pourquoi cette inscription est refusée..."
+        ></textarea>
+      </div>
+
+      <p class="warning-text error">
+        <i class="icon-warning"></i>
+        Cette action est irréversible. L'utilisateur sera supprimé et recevra un email de notification.
+      </p>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" (click)="closeModals()">Annuler</button>
+      <button class="btn btn-danger" (click)="rejectUser()" [disabled]="isLoading">
+        <span *ngIf="isLoading">Traitement...</span>
+        <span *ngIf="!isLoading">Confirmer le refus</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Details Modal -->
+<div class="modal-overlay" *ngIf="showDetailsModal" (click)="closeModals()">
+  <div class="modal-content" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <h2>Détails de l'utilisateur</h2>
+      <button class="btn-close" (click)="closeModals()">×</button>
+    </div>
+    <div class="modal-body" *ngIf="selectedUser">
+      <div class="user-profile">
+        <div class="user-avatar large">
+          {{ selectedUser.firstName[0] }}{{ selectedUser.lastName[0] }}
+        </div>
+        <h3>{{ selectedUser.firstName }} {{ selectedUser.lastName }}</h3>
+        <span class="badge badge-pending">En attente d'approbation</span>
+      </div>
+
+      <div class="details-table">
+        <div class="detail-row">
+          <span class="label">Email:</span>
+          <span class="value">{{ selectedUser.email }}</span>
+        </div>
+        <div class="detail-row">
+          <span class="label">Nom d'utilisateur:</span>
+          <span class="value">{{ selectedUser.username || 'Non spécifié' }}</span>
+        </div>
+        <div class="detail-row">
+          <span class="label">Téléphone:</span>
+          <span class="value">{{ selectedUser.phone || 'Non spécifié' }}</span>
+        </div>
+        <div class="detail-row">
+          <span class="label">Département:</span>
+          <span class="value">{{ selectedUser.department || 'Non spécifié' }}</span>
+        </div>
+        <div class="detail-row">
+          <span class="label">Poste:</span>
+          <span class="value">{{ selectedUser.jobTitle || 'Non spécifié' }}</span>
+        </div>
+        <div class="detail-row">
+          <span class="label">Date d'inscription:</span>
+          <span class="value">{{ formatDate(selectedUser.createdAt) }}</span>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" (click)="closeModals()">Fermer</button>
+    </div>
+  </div>
+</div>
