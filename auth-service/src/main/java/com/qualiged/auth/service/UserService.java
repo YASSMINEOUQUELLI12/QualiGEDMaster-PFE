@@ -5,8 +5,6 @@ import com.qualiged.auth.dto.AuthResponse;
 import com.qualiged.auth.dto.LoginRequest;
 import com.qualiged.auth.dto.RegisterRequest;
 import com.qualiged.auth.dto.UserSyncDto;
-import com.qualiged.auth.dto.kafka.EmailEvent;
-import com.qualiged.auth.dto.kafka.NotificationEvent;
 import com.qualiged.auth.entity.User;
 import com.qualiged.auth.repository.UserRepository;
 import com.qualiged.auth.security.JwtUtil;
@@ -28,7 +26,6 @@ public class UserService {
     private final PasswordEncoder passwordEncoder;
     private final JwtUtil jwtUtil;
     private final UserServiceClient userServiceClient;
-    private final KafkaProducerService kafkaProducerService;
 
     @Transactional
     public AuthResponse register(RegisterRequest request) {
@@ -41,27 +38,20 @@ public class UserService {
         user.setLastName(request.getLastName());
         user.setEmail(request.getEmail());
         user.setPassword(passwordEncoder.encode(request.getPassword()));
-        user.setUsername(request.getUsername());
-        user.setPhone(request.getPhone());
-        user.setDepartment(request.getDepartment());
-        user.setJobTitle(request.getJobTitle());
-        user.setActive(false);
-        user.setPendingApproval(true);
+        user.setActive(true);
 
         User savedUser = userRepository.save(user);
 
-        // Notify admin about new registration
-        notifyAdminNewRegistration(savedUser);
+        String token = jwtUtil.generateToken(savedUser.getEmail(), savedUser.getId(), savedUser.getEmail(), savedUser.getRole().toString());
 
         return AuthResponse.builder()
-                .token(null)
+                .token(token)
                 .type("Bearer")
                 .userId(savedUser.getId())
                 .email(savedUser.getEmail())
                 .firstName(savedUser.getFirstName())
                 .lastName(savedUser.getLastName())
-                .role(savedUser.getRole().toString())
-                .message("Registration successful - awaiting admin approval")
+                .message("Registration successful")
                 .build();
     }
 
@@ -88,11 +78,6 @@ public class UserService {
         log.info("User found: id={}, email={}, active={}, role={}", 
                 user.getId(), user.getEmail(), user.isActive(), user.getRole());
         log.info("Stored password hash: {}", user.getPassword());
-
-        if (user.isPendingApproval()) {
-            log.error("User account is pending approval");
-            throw new RuntimeException("Your account is pending admin approval. Please wait for confirmation email.");
-        }
 
         if (!user.isActive()) {
             log.error("User account is deactivated");
@@ -152,10 +137,6 @@ public class UserService {
                 authUser.setPassword(userDto.getPassword());
                 authUser.setFirstName(userDto.getFirstName());
                 authUser.setLastName(userDto.getLastName());
-                authUser.setUsername(userDto.getUsername());
-                authUser.setPhone(userDto.getPhone());
-                authUser.setDepartment(userDto.getDepartment());
-                authUser.setJobTitle(userDto.getJobTitle());
                 authUser.setRole(userDto.getRole());
                 authUser.setActive(userDto.getActive() != null ? userDto.getActive() : true);
                 authUser.setCreatedAt(java.time.LocalDateTime.now());
@@ -205,86 +186,6 @@ public class UserService {
         } catch (Exception e) {
             log.error("Error fetching user from user-service: {}", e.getMessage());
             return null;
-        }
-    }
-
-    /**
-     * Notify admin about new user registration via Kafka.
-     */
-    private void notifyAdminNewRegistration(User user) {
-        try {
-            // Get admin email - in production, fetch from database
-            String adminEmail = "admin@qualiged.com";
-
-            String emailBody = String.format(
-                "<html><body>" +
-                "<h2>Nouvelle demande d'inscription</h2>" +
-                "<p>Un nouvel utilisateur s'est inscrit sur QualiGEDMaster et attend votre approbation.</p>" +
-                "<h3>Détails de l'utilisateur :</h3>" +
-                "<ul>" +
-                "<li><strong>Nom :</strong> %s %s</li>" +
-                "<li><strong>Email :</strong> %s</li>" +
-                "<li><strong>Nom d'utilisateur :</strong> %s</li>" +
-                "<li><strong>Téléphone :</strong> %s</li>" +
-                "<li><strong>Département :</strong> %s</li>" +
-                "<li><strong>Poste :</strong> %s</li>" +
-                "</ul>" +
-                "<p>Connectez-vous à l'interface d'administration pour approuver ou refuser cette demande.</p>" +
-                "<br><p>Cordialement,<br>Le système QualiGEDMaster</p>" +
-                "</body></html>",
-                user.getFirstName(), user.getLastName(), user.getEmail(),
-                user.getUsername(), user.getPhone(), user.getDepartment(), user.getJobTitle()
-            );
-
-            EmailEvent emailEvent = EmailEvent.builder()
-                    .to(adminEmail)
-                    .subject("Nouvelle inscription en attente d'approbation - QualiGEDMaster")
-                    .body(emailBody)
-                    .html(true)
-                    .build();
-
-            NotificationEvent notificationEvent = NotificationEvent.builder()
-                    .userId(1L) // Admin user ID
-                    .title("Nouvelle inscription en attente")
-                    .message(String.format("%s %s (%s) attend votre approbation", 
-                            user.getFirstName(), user.getLastName(), user.getEmail()))
-                    .type("USER_REGISTRATION_PENDING")
-                    .relatedUserId(user.getId())
-                    .build();
-
-            kafkaProducerService.sendEmailAndNotification(emailEvent, notificationEvent, "USER_REGISTRATION");
-            log.info("Admin notified via Kafka about new registration: {}", user.getEmail());
-        } catch (Exception e) {
-            log.error("Failed to send Kafka notification for new registration: {}", e.getMessage());
-        }
-    }
-
-    /**
-     * Sync user to user-service after registration.
-     */
-    private void syncUserToUserService(User user) {
-        try {
-            log.info("Syncing user to user-service: {}", user.getEmail());
-            
-            UserSyncDto userDto = new UserSyncDto();
-            userDto.setEmail(user.getEmail());
-            userDto.setPassword(user.getPassword());
-            userDto.setFirstName(user.getFirstName());
-            userDto.setLastName(user.getLastName());
-            userDto.setUsername(user.getUsername());
-            userDto.setPhone(user.getPhone());
-            userDto.setDepartment(user.getDepartment());
-            userDto.setJobTitle(user.getJobTitle());
-            userDto.setRole(user.getRole());
-            userDto.setActive(user.isActive());
-            
-            // Call user-service to create user
-            userServiceClient.createUser(userDto);
-            log.info("User synced successfully to user-service: {}", user.getEmail());
-            
-        } catch (Exception e) {
-            log.error("Error syncing user to user-service: {}", e.getMessage());
-            // Don't throw exception here - user is already saved in auth-service
         }
     }
 }
