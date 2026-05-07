@@ -1,0 +1,131 @@
+<div class="dashboard-layout">
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <div class="logo-box">
+        <span class="logo">📁</span>
+      </div>
+      <span class="brand-name">QualiGEDMaster</span>
+    </div>
+
+    <nav class="sidebar-nav">
+      <a routerLink="/dashboard" class="nav-item">
+        <span class="nav-icon">📊</span>
+        <span class="nav-label">Tableau de bord</span>
+      </a>
+      <a href="#" class="nav-item">
+        <span class="nav-icon">📄</span>
+        <span class="nav-label">Documents</span>
+      </a>
+      <a href="#" class="nav-item">
+        <span class="nav-icon">📁</span>
+        <span class="nav-label">Dossiers</span>
+      </a>
+      <a href="#" class="nav-item">
+        <span class="nav-icon">🤝</span>
+        <span class="nav-label">Partages</span>
+      </a>
+      <a href="#" class="nav-item active">
+        <span class="nav-icon">👥</span>
+        <span class="nav-label">Utilisateurs</span>
+      </a>
+      <div class="nav-spacer"></div>
+      <a href="#" class="nav-item">
+        <span class="nav-icon">⚙️</span>
+        <span class="nav-label">Paramètres</span>
+      </a>
+    </nav>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="main-content">
+    <!-- Navbar -->
+    <header class="navbar">
+      <div class="search-bar">
+        <span class="search-icon">🔍</span>
+        <input type="text" placeholder="Rechercher un utilisateur...">
+      </div>
+      <div class="navbar-right">
+        <button class="nav-btn">🔔</button>
+        <button class="nav-btn">❓</button>
+        <div class="user-profile" routerLink="/profile" style="cursor: pointer;" title="Mon profil">
+          <div class="avatar">{{ userInitials }}</div>
+          <div class="user-info">
+            <span class="user-name">{{ userFullName }}</span>
+            <span class="user-role">{{ userRole }}</span>
+          </div>
+        </div>
+        <button class="btn-logout-minimal" (click)="logout()">Déconnexion</button>
+      </div>
+    </header>
+
+    <!-- Content -->
+    <div class="content-wrapper">
+      <div class="user-list-container">
+  <div class="header">
+    <h2>Gestion des Utilisateurs</h2>
+    <button class="btn btn-primary" routerLink="/users/new">
+      <i class="icon-plus"></i> Nouvel Utilisateur
+    </button>
+  </div>
+
+  <div *ngIf="errorMessage" class="alert alert-error">
+    {{ errorMessage }}
+  </div>
+
+  <div *ngIf="isLoading" class="loading">
+    Chargement...
+  </div>
+
+  <div class="table-container" *ngIf="!isLoading">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Nom</th>
+          <th>Email</th>
+          <th>Téléphone</th>
+          <th>Rôle</th>
+          <th>Statut</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let user of users">
+          <td>{{ user.id }}</td>
+          <td>{{ user.firstName }} {{ user.lastName }}</td>
+          <td>{{ user.email }}</td>
+          <td>{{ user.phone || '-' }}</td>
+          <td>
+            <span class="badge" [class.badge-admin]="user.role === 'ADMIN'" [class.badge-user]="user.role === 'USER'">
+              {{ user.role }}
+            </span>
+          </td>
+          <td>
+            <span class="status" [class.active]="user.active" [class.inactive]="!user.active">
+              {{ user.active ? 'Actif' : 'Inactif' }}
+            </span>
+          </td>
+          <td class="actions">
+            <button class="btn btn-sm btn-edit" (click)="editUser(user.id)" title="Modifier">
+              ✏️
+            </button>
+            <button 
+              class="btn btn-sm btn-delete" 
+              (click)="deleteUser(user.id)" 
+              title="Supprimer"
+              *ngIf="isAdmin() && user.id !== currentUser?.userId">
+              🗑️
+            </button>
+          </td>
+        </tr>
+        <tr *ngIf="users.length === 0">
+          <td colspan="7" class="no-data">Aucun utilisateur trouvé</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+    </div>
+  </main>
+</div>
