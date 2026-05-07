@@ -1,0 +1,1 @@
+INSERT INTO users (email, password, first_name, last_name, role, active, created_at) VALUES ('ch745ma0@gmail.com', '$2a$10$N.zmdr9k7uOCQb376NoUnuTJ8iYqiSfFDYZt/I5/BFnhkSLsVBDSC', 'Mariam', 'Chtioui', 'ADMIN', true, NOW());

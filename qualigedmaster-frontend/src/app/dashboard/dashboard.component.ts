@@ -1,6 +1,6 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../services/auth.service';
 
 interface Document {
@@ -23,7 +23,7 @@ interface Activity {
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, RouterLink],
   templateUrl: './dashboard.component.html',
   styleUrls: ['./dashboard.component.css']
 })
@@ -102,7 +102,8 @@ export class DashboardComponent implements OnInit {
     if (this.currentUser) {
       this.userFullName = `${this.currentUser.firstName} ${this.currentUser.lastName}`;
       this.userInitials = this.getInitials(this.currentUser.firstName, this.currentUser.lastName);
-      this.userRole = 'Utilisateur'; // Vous pouvez adapter selon le rôle reçu du backend
+      this.userRole = (this.currentUser as any).role || 'USER';
+      console.log('User role loaded:', this.userRole); // Debug log
     }
   }
 

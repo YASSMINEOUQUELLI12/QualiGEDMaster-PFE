@@ -52,9 +52,11 @@ public class JwtUtil {
         return extractExpiration(token).before(new Date());
     }
 
-    public String generateToken(String username, Long userId) {
+    public String generateToken(String username, Long userId, String email, String role) {
         Map<String, Object> claims = new HashMap<>();
         claims.put("userId", userId);
+        claims.put("email", email);
+        claims.put("role", role);
         return createToken(claims, username);
     }
 

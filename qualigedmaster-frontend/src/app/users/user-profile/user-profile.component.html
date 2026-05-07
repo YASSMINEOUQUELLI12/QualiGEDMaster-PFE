@@ -1,0 +1,219 @@
+<div class="dashboard-layout">
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <div class="logo-box">
+        <img src="/assets/logo.jpg" alt="Logo" class="logo">
+      </div>
+      <span class="brand-name">QualiGEDMaster</span>
+    </div>
+
+    <nav class="sidebar-nav">
+      <a routerLink="/dashboard" class="nav-item">
+        <span class="nav-icon">📊</span>
+        <span class="nav-label">Tableau de bord</span>
+      </a>
+      <a href="#" class="nav-item">
+        <span class="nav-icon">📄</span>
+        <span class="nav-label">Documents</span>
+      </a>
+      <a href="#" class="nav-item">
+        <span class="nav-icon">📁</span>
+        <span class="nav-label">Dossiers</span>
+      </a>
+      <a href="#" class="nav-item">
+        <span class="nav-icon">🤝</span>
+        <span class="nav-label">Partages</span>
+      </a>
+      <a routerLink="/users" class="nav-item">
+        <span class="nav-icon">👥</span>
+        <span class="nav-label">Utilisateurs</span>
+      </a>
+      <div class="nav-spacer"></div>
+      <a routerLink="/profile" class="nav-item active">
+        <span class="nav-icon">⚙️</span>
+        <span class="nav-label">Paramètres</span>
+      </a>
+    </nav>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="main-content">
+    <!-- Navbar -->
+    <header class="navbar">
+      <div class="search-bar">
+        <span class="search-icon">🔍</span>
+        <input type="text" placeholder="Rechercher...">
+      </div>
+      <div class="navbar-right">
+        <button class="nav-btn">🔔</button>
+        <button class="nav-btn">❓</button>
+        <div class="user-profile-nav" routerLink="/profile" style="cursor: pointer;" title="Mon profil">
+          <div class="avatar">{{ userInitials }}</div>
+          <div class="user-info">
+            <span class="user-name">{{ userFullName }}</span>
+            <span class="user-role">{{ userRole }}</span>
+          </div>
+        </div>
+        <button class="btn-logout-minimal" (click)="logout()">Déconnexion</button>
+      </div>
+    </header>
+
+    <!-- Content -->
+    <div class="content-wrapper">
+      <div class="content-header">
+        <h1>Mon Profil</h1>
+        <p>Gérez vos informations personnelles</p>
+      </div>
+
+      <div class="profile-container">
+        <div class="profile-card">
+    <div class="profile-header">
+      <div class="avatar">
+        {{ (user?.firstName?.[0] || '') + (user?.lastName?.[0] || '') }}
+      </div>
+      <h2>Mon Profil</h2>
+      <span class="role-badge" [class.admin]="user?.role === 'ADMIN'">
+        {{ user?.role }}
+      </span>
+    </div>
+
+    <div *ngIf="successMessage" class="alert alert-success">
+      {{ successMessage }}
+    </div>
+
+    <div *ngIf="errorMessage" class="alert alert-error">
+      {{ errorMessage }}
+    </div>
+
+    <div *ngIf="isLoading" class="loading">
+      Chargement...
+    </div>
+
+    <div class="profile-content" *ngIf="!isLoading && user">
+      <!-- View Mode -->
+      <div *ngIf="!isEditing" class="view-mode">
+        <div class="info-grid">
+          <div class="info-item">
+            <label>Nom complet</label>
+            <span>{{ user.firstName }} {{ user.lastName }}</span>
+          </div>
+          
+          <div class="info-item">
+            <label>Email</label>
+            <span>{{ user.email }}</span>
+          </div>
+          
+          <div class="info-item">
+            <label>Téléphone</label>
+            <span>{{ user.phone || 'Non renseigné' }}</span>
+          </div>
+          
+          <div class="info-item">
+            <label>Nom d'utilisateur</label>
+            <span>{{ user.username || 'Non défini' }}</span>
+          </div>
+          
+          <div class="info-item">
+            <label>Département</label>
+            <span>{{ user.department || 'Non renseigné' }}</span>
+          </div>
+          
+          <div class="info-item">
+            <label>Fonction</label>
+            <span>{{ user.jobTitle || 'Non renseignée' }}</span>
+          </div>
+        </div>
+
+        <div class="info-item full-width">
+          <label>Statut du compte</label>
+          <span class="status" [class.active]="user.active" [class.inactive]="!user.active">
+            {{ user.active ? 'Actif' : 'Inactif' }}
+          </span>
+        </div>
+
+        <div class="profile-actions">
+          <button class="btn btn-primary" (click)="startEditing()">
+            ✏️ Modifier mon profil
+          </button>
+        </div>
+      </div>
+
+      <!-- Edit Mode -->
+      <div *ngIf="isEditing" class="edit-mode">
+        <form (ngSubmit)="saveProfile()">
+          <div class="form-row">
+            <div class="form-group">
+              <label for="firstName">Prénom</label>
+              <input
+                type="text"
+                id="firstName"
+                name="firstName"
+                [(ngModel)]="editData.firstName"
+                required
+                class="form-control">
+            </div>
+
+            <div class="form-group">
+              <label for="lastName">Nom</label>
+              <input
+                type="text"
+                id="lastName"
+                name="lastName"
+                [(ngModel)]="editData.lastName"
+                required
+                class="form-control">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="phone">Téléphone</label>
+            <input
+              type="tel"
+              id="phone"
+              name="phone"
+              [(ngModel)]="editData.phone"
+              class="form-control">
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="department">Département</label>
+              <input
+                type="text"
+                id="department"
+                name="department"
+                [(ngModel)]="editData.department"
+                class="form-control">
+            </div>
+
+            <div class="form-group">
+              <label for="jobTitle">Fonction</label>
+              <input
+                type="text"
+                id="jobTitle"
+                name="jobTitle"
+                [(ngModel)]="editData.jobTitle"
+                class="form-control">
+            </div>
+          </div>
+
+          <div class="form-actions">
+            <button type="button" class="btn btn-secondary" (click)="cancelEditing()">
+              Annuler
+            </button>
+            <button
+              type="submit"
+              class="btn btn-primary"
+              [disabled]="isLoading">
+              {{ isLoading ? 'Enregistrement...' : 'Enregistrer' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>

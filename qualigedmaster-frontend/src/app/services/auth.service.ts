@@ -21,6 +21,7 @@ export interface AuthResponse {
   email: string;
   firstName: string;
   lastName: string;
+  role?: string;
 }
 
 @Injectable({
@@ -41,6 +42,9 @@ export class AuthService {
           localStorage.setItem('firstName', response.firstName);
           localStorage.setItem('lastName', response.lastName);
           localStorage.setItem('email', response.email);
+          if (response.role) {
+            localStorage.setItem('role', response.role);
+          }
           console.log('Token stored:', response.token);
         }
       })
@@ -57,6 +61,9 @@ export class AuthService {
           localStorage.setItem('firstName', response.firstName);
           localStorage.setItem('lastName', response.lastName);
           localStorage.setItem('email', response.email);
+          if (response.role) {
+            localStorage.setItem('role', response.role);
+          }
           console.log('Token stored:', response.token);
         }
       })
@@ -69,6 +76,7 @@ export class AuthService {
     localStorage.removeItem('firstName');
     localStorage.removeItem('lastName');
     localStorage.removeItem('email');
+    localStorage.removeItem('role');
   }
 
   getToken(): string | null {
@@ -79,18 +87,20 @@ export class AuthService {
     return !!this.getToken();
   }
 
-  getCurrentUser(): { userId: number; email: string; firstName: string; lastName: string } | null {
+  getCurrentUser(): { userId: number; email: string; firstName: string; lastName: string; role?: string } | null {
     const userId = localStorage.getItem('userId');
     const firstName = localStorage.getItem('firstName');
     const lastName = localStorage.getItem('lastName');
     const email = localStorage.getItem('email');
+    const role = localStorage.getItem('role');
 
     if (userId && firstName && lastName) {
       return {
         userId: parseInt(userId, 10),
         email: email || '',
         firstName: firstName,
-        lastName: lastName
+        lastName: lastName,
+        role: role || undefined
       };
     }
     return null;

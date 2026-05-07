@@ -2,13 +2,19 @@ spring:
   application:
     name: user-service
   datasource:
-    url: jdbc:mysql://localhost:3306/qualiged_user
+    url: jdbc:mysql://localhost:3307/user-service-db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
     username: root
-    password: 
+    password: root
   jpa:
+    database-platform: org.hibernate.dialect.MariaDBDialect
     hibernate:
-      ddl-auto: update
+      ddl-auto: create
     show-sql: true
 
 server:
   port: 8082
+
+# JWT Configuration (must match Auth Service and API Gateway)
+jwt:
+  secret: qualigedSecretKey2024QualiGEDMasterPlateformeProjectJWTSecretKey
+  expiration: 86400000
