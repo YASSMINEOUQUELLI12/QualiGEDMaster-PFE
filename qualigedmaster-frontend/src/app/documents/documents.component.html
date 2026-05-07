@@ -1,0 +1,257 @@
+<div class="dashboard-layout">
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <div class="logo-box">
+        <img src="/assets/logo.jpg" alt="Logo" class="logo">
+      </div>
+      <span class="brand-name">QualiGEDMaster</span>
+    </div>
+
+    <nav class="sidebar-nav">
+      <a href="#" class="nav-item" (click)="goDashboard($event)">
+        <span class="nav-icon">📊</span>
+        <span class="nav-label">Tableau de bord</span>
+      </a>
+      <a href="#" class="nav-item active" (click)="goToDocuments($event)">
+        <span class="nav-icon">📄</span>
+        <span class="nav-label">Documents</span>
+      </a>
+      <a href="#" class="nav-item">
+        <span class="nav-icon">📁</span>
+        <span class="nav-label">Dossiers</span>
+      </a>
+      <a href="#" class="nav-item">
+        <span class="nav-icon">🤝</span>
+        <span class="nav-label">Partages</span>
+      </a>
+      <a href="#" class="nav-item">
+        <span class="nav-icon">✅</span>
+        <span class="nav-label">Tâches</span>
+      </a>
+      <a href="#" class="nav-item">
+        <span class="nav-icon">📦</span>
+        <span class="nav-label">Archives</span>
+      </a>
+      <a href="#" class="nav-item">
+        <span class="nav-icon">🗑️</span>
+        <span class="nav-label">Corbeille</span>
+      </a>
+      <div class="nav-spacer"></div>
+      <a href="#" class="nav-item">
+        <span class="nav-icon">⚙️</span>
+        <span class="nav-label">Paramètres</span>
+      </a>
+    </nav>
+  </aside>
+
+  <main class="main-content">
+    <header class="navbar">
+      <div class="search-bar">
+        <span class="search-icon">🔍</span>
+        <input type="text" placeholder="Rechercher un document, dossier...">
+      </div>
+      <div class="navbar-right">
+        <button type="button" class="nav-btn">🔔</button>
+        <button type="button" class="nav-btn">❓</button>
+        <div class="user-profile">
+          <div class="avatar">{{ userInitials }}</div>
+          <div class="user-info">
+            <span class="user-name">{{ userFullName }}</span>
+            <span class="user-role">{{ userRole }}</span>
+          </div>
+        </div>
+        <button type="button" class="btn-logout-minimal" (click)="logout()">Déconnexion</button>
+      </div>
+    </header>
+
+    <div class="content-wrapper">
+      <div class="content-header">
+        <h1>Documents</h1>
+        <p>Gérez vos fichiers, métadonnées, versions et workflow de validation.</p>
+      </div>
+
+      <div *ngIf="errorMessage" class="error-message">
+        {{ errorMessage }}
+      </div>
+      <p *ngIf="loading" class="loading-hint">Chargement des documents…</p>
+
+      <div class="documents-form-grid">
+        <section class="chart-section">
+          <div class="section-header">
+            <h3>Nouveau document</h3>
+          </div>
+          <div class="doc-forms">
+            <div class="form-group">
+              <label for="doc-title">Titre</label>
+              <input
+                id="doc-title"
+                type="text"
+                class="form-input"
+                [(ngModel)]="newDocument.title"
+                name="docTitle"
+                placeholder="Titre du document"
+              >
+            </div>
+            <div class="form-row-doc">
+              <div class="form-group">
+                <label for="doc-type">Type</label>
+                <div class="doc-type-select-shell">
+                  <span class="type-leading-icon type-file-icon type-icon-all"></span>
+                  <select
+                    id="doc-type"
+                    class="form-input doc-type-select"
+                    [(ngModel)]="newDocument.type"
+                    name="docType"
+                  >
+                    <option value="" disabled>Sélectionner un type</option>
+                    <option *ngFor="let type of documentTypeOptions" [value]="type.value">{{ type.label }}</option>
+                  </select>
+                  <span class="type-chevron">⌄</span>
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="doc-author">Auteur</label>
+                <input
+                  id="doc-author"
+                  type="text"
+                  class="form-input"
+                  [(ngModel)]="newDocument.author"
+                  name="docAuthor"
+                  placeholder="Nom de l’auteur"
+                >
+              </div>
+            </div>
+            <button type="button" class="btn-primary" (click)="createDocument()">Créer le document</button>
+          </div>
+        </section>
+
+        <section class="chart-section">
+          <div class="section-header">
+            <h3>Recherche</h3>
+          </div>
+          <div class="doc-forms">
+            <div class="form-row-doc">
+              <div class="form-group">
+                <label for="search-title">Par titre</label>
+                <input
+                  id="search-title"
+                  type="text"
+                  class="form-input"
+                  [(ngModel)]="titleSearch"
+                  name="titleSearch"
+                  placeholder="Mot-clé dans le titre"
+                >
+              </div>
+              <div class="form-group">
+                <label for="search-type">Par type</label>
+                <div class="file-type-dropdown" [class.open]="isFileTypeMenuOpen">
+                  <button
+                    id="search-type"
+                    type="button"
+                    class="file-type-trigger"
+                    (click)="toggleFileTypeMenu()"
+                    [attr.aria-expanded]="isFileTypeMenuOpen"
+                  >
+                    <span class="type-leading-icon type-file-icon" [ngClass]="selectedFileTypeIconClass"></span>
+                    <span class="type-label">{{ selectedFileTypeLabel }}</span>
+                    <span class="type-chevron">⌄</span>
+                  </button>
+                  <div class="file-type-menu" *ngIf="isFileTypeMenuOpen">
+                    <button
+                      type="button"
+                      class="file-type-option"
+                      *ngFor="let option of fileTypeOptions"
+                      [class.selected]="typeSearch === option.value"
+                      (click)="selectFileType(option.value)"
+                    >
+                      <span class="option-icon type-file-icon" [ngClass]="option.iconClass"></span>
+                      <span class="option-label">{{ option.label }}</span>
+                      <span class="check-icon" *ngIf="typeSearch === option.value">✓</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <button type="button" class="btn-primary" (click)="loadDocuments()">Appliquer les filtres</button>
+          </div>
+        </section>
+      </div>
+
+      <section class="docs-section documents-table-section">
+        <div class="section-header">
+          <h3>Liste des documents</h3>
+          <span class="doc-count">{{ documents.length }} document(s)</span>
+        </div>
+
+        <div class="table-scroll" *ngIf="!loading">
+          <table class="documents-table">
+            <thead>
+              <tr>
+                <th>Titre</th>
+                <th>Type</th>
+                <th>Auteur</th>
+                <th>Date création</th>
+                <th>Statut</th>
+                <th>Version</th>
+                <th>Historique</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let doc of documents">
+                <td class="cell-title">
+                  <span class="doc-type-icon" [ngClass]="'doc-type-' + getDocumentTypeClass(doc.type)">
+                    {{ getDocumentTypeIcon(doc.type) }}
+                  </span>
+                  {{ doc.title }}
+                </td>
+                <td class="cell-type">
+                  <span
+                    class="type-file-icon cell-type-icon"
+                    [ngClass]="getFileTypeIconClass(doc.type)"
+                    [title]="doc.type || 'Type inconnu'"
+                  ></span>
+                  <span class="cell-type-label">{{ getDocumentTypeLabel(doc.type) }}</span>
+                </td>
+                <td>{{ doc.author }}</td>
+                <td>{{ doc.dateCreation | date: 'short' }}</td>
+                <td>
+                  <span class="status-badge" [ngClass]="statusClass(doc.statut)">{{ statusLabel(doc.statut) }}</span>
+                </td>
+                <td>v{{ doc.currentVersion }}</td>
+                <td class="cell-versions">
+                  <span *ngFor="let version of doc.versions; let last = last">
+                    v{{ version.versionNumber }}<span *ngIf="!last"> · </span>
+                  </span>
+                  <span *ngIf="!doc.versions?.length" class="muted">—</span>
+                </td>
+                <td>
+                  <div class="action-grid">
+                    <label class="action-item action-item-file" title="Fichier">
+                      <span class="action-icon-btn action-icon-view">👁</span>
+                      <input type="file" class="file-action-input" (change)="onFileSelected($event, doc.id)">
+                    </label>
+                    <button type="button" class="action-item" (click)="upload(doc.id)" title="Upload">
+                      <span class="action-icon-btn action-icon-upload">⬆</span>
+                    </button>
+                    <ng-container *ngIf="canChangeStatus(doc)">
+                      <button type="button" class="action-item" (click)="updateStatus(doc.id, 'VALIDE')" title="Valider">
+                        <span class="action-icon-btn action-icon-validate">✔</span>
+                      </button>
+                      <button type="button" class="action-item" (click)="updateStatus(doc.id, 'REJETE')" title="Rejeter">
+                        <span class="action-icon-btn action-icon-reject">✖</span>
+                      </button>
+                    </ng-container>
+                    <button type="button" class="action-item" (click)="deleteDocument(doc.id)" title="Supprimer">
+                      <span class="action-icon-btn action-icon-delete">🗑</span>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>

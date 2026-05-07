@@ -29,6 +29,11 @@
         <span class="nav-icon">✅</span>
         <span class="nav-label">Tâches</span>
       </a>
+      <a routerLink="/admin/approvals" class="nav-item" *ngIf="userRole === 'ADMIN'">
+        <span class="nav-icon">📌</span>
+        <span class="nav-label">Approbations</span>
+        <span class="nav-badge" *ngIf="pendingUsersCount > 0">{{ pendingUsersCount }}</span>
+      </a>
       <a routerLink="/users" class="nav-item" *ngIf="userRole === 'ADMIN'">
         <span class="nav-icon">👥</span>
         <span class="nav-label">Utilisateurs</span>
@@ -58,7 +63,41 @@
         <input type="text" placeholder="Rechercher un document, dossier...">
       </div>
       <div class="navbar-right">
-        <button class="nav-btn">🔔</button>
+        <div class="notification-wrapper">
+          <button class="nav-btn notification-btn" (click)="toggleNotificationPanel()">
+            🔔
+            <span class="notification-badge" *ngIf="unreadCount > 0">{{ unreadCount }}</span>
+          </button>
+
+          <!-- Notification Panel -->
+          <div class="notification-panel" *ngIf="showNotificationPanel" (click)="$event.stopPropagation()">
+            <div class="notification-header">
+              <h3>Notifications</h3>
+              <button class="btn-mark-all" (click)="markAllAsRead()" *ngIf="notifications.length > 0">Tout marquer comme lu</button>
+            </div>
+
+            <div class="notification-list" *ngIf="notifications.length > 0">
+              <div class="notification-item" *ngFor="let notification of notifications"
+                   [class.unread]="!notification.read"
+                   (click)="markAsRead(notification.id)">
+                <div class="notification-icon" [class]="'icon-' + notification.type">
+                  {{ getNotificationIcon(notification.type) }}
+                </div>
+                <div class="notification-content">
+                  <p class="notification-title">{{ notification.title }}</p>
+                  <p class="notification-message">{{ notification.message }}</p>
+                  <span class="notification-time">{{ formatNotificationTime(notification.createdAt) }}</span>
+                </div>
+                <span class="unread-dot" *ngIf="!notification.read"></span>
+              </div>
+            </div>
+
+            <div class="notification-empty" *ngIf="notifications.length === 0">
+              <span class="empty-icon">🔔</span>
+              <p>Aucune notification</p>
+            </div>
+          </div>
+        </div>
         <button class="nav-btn">❓</button>
         <div class="user-profile" routerLink="/profile" style="cursor: pointer;" title="Mon profil">
           <div class="avatar">{{ userInitials }}</div>

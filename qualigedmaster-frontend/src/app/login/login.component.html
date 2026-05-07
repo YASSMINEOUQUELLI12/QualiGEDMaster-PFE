@@ -23,6 +23,11 @@
           <p class="form-subtitle">Accédez à votre console</p>
         </div>
 
+        <div *ngIf="successMessage" class="success-message">
+          <span class="icon">✓</span>
+          {{ successMessage }}
+        </div>
+
         <div *ngIf="errorMessage" class="error-message">
           {{ errorMessage }}
         </div>
