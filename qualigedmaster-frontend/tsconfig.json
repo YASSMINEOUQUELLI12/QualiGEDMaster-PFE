@@ -29,6 +29,9 @@
     "strictTemplates": true
   },
   "exclude": [
-    "qualigedmaster/**/*"
+    "qualigedmaster/**/*",
+    "src/app/documents/**/*",
+    "src/app/services/document.service.ts",
+    "src/app/users/**/*"
   ]
 }

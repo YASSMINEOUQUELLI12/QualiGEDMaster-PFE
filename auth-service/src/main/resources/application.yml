@@ -16,6 +16,8 @@ spring:
       retries: 3
       acks: all
       enable-idempotence: true
+    topic:
+      notifications: notifications
 
 server:
   port: 8081
@@ -24,8 +26,3 @@ server:
 jwt:
   secret: qualigedSecretKey2024QualiGEDMasterPlateformeProjectJWTSecretKey
   expiration: 86400000
-
-# Kafka Topics
-kafka:
-  topic:
-    notifications: notifications

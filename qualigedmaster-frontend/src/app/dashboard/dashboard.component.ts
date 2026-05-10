@@ -238,10 +238,6 @@ export class DashboardComponent implements OnInit {
     console.log('Action:', action);
   }
 
-  onDocumentClick(doc: Document) {
-    console.log('Document clicked:', doc);
-  }
-
   logout(): void {
     this.authService.logout();
     this.router.navigate(['/login']);
