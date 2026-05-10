@@ -43,6 +43,10 @@ public class UserService {
         user.setLastName(request.getLastName());
         user.setEmail(request.getEmail());
         user.setPassword(passwordEncoder.encode(request.getPassword()));
+        user.setUsername(request.getUsername());
+        user.setPhone(request.getPhone());
+        user.setDepartment(request.getDepartment());
+        user.setJobTitle(request.getJobTitle());
         // User must be approved by admin before they can login
         user.setActive(false);
         user.setPendingApproval(true);

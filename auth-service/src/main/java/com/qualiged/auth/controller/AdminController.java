@@ -27,7 +27,7 @@ public class AdminController {
     @GetMapping("/admin/pending-users")
     public ResponseEntity<List<PendingUserDto>> getPendingUsers() {
         log.info("Fetching pending users...");
-        List<User> pendingUsers = userRepository.findByPendingApprovalTrue();
+        List<User> pendingUsers = userRepository.findByActiveFalseAndPendingApprovalTrue();
         List<PendingUserDto> response = pendingUsers.stream()
                 .map(this::toPendingUserDto)
                 .collect(Collectors.toList());
