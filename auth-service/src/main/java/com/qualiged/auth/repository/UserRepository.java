@@ -1,6 +1,7 @@
 package com.qualiged.auth.repository;
 
 import com.qualiged.auth.entity.User;
+import com.qualiged.auth.enums.Role;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
@@ -13,4 +14,5 @@ public interface UserRepository extends JpaRepository<User, Long> {
     boolean existsByEmail(String email);
     List<User> findByPendingApprovalTrue();
     List<User> findByActiveFalseAndPendingApprovalTrue();
+    List<User> findByRole(Role role);
 }

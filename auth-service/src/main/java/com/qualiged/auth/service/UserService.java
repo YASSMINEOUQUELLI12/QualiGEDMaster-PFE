@@ -1,11 +1,14 @@
 package com.qualiged.auth.service;
 
+import com.qualiged.auth.client.NotificationServiceClient;
 import com.qualiged.auth.client.UserServiceClient;
 import com.qualiged.auth.dto.AuthResponse;
 import com.qualiged.auth.dto.LoginRequest;
+import com.qualiged.auth.dto.NotificationRequest;
 import com.qualiged.auth.dto.RegisterRequest;
 import com.qualiged.auth.dto.UserSyncDto;
 import com.qualiged.auth.entity.User;
+import com.qualiged.auth.enums.Role;
 import com.qualiged.auth.repository.UserRepository;
 import com.qualiged.auth.security.JwtUtil;
 import lombok.RequiredArgsConstructor;
@@ -15,6 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Slf4j
 
@@ -26,6 +30,7 @@ public class UserService {
     private final PasswordEncoder passwordEncoder;
     private final JwtUtil jwtUtil;
     private final UserServiceClient userServiceClient;
+    private final NotificationServiceClient notificationServiceClient;
 
     @Transactional
     public AuthResponse register(RegisterRequest request) {
@@ -38,21 +43,59 @@ public class UserService {
         user.setLastName(request.getLastName());
         user.setEmail(request.getEmail());
         user.setPassword(passwordEncoder.encode(request.getPassword()));
-        user.setActive(true);
+        // User must be approved by admin before they can login
+        user.setActive(false);
+        user.setPendingApproval(true);
 
         User savedUser = userRepository.save(user);
 
-        String token = jwtUtil.generateToken(savedUser.getEmail(), savedUser.getId(), savedUser.getEmail(), savedUser.getRole().toString());
+        // Notify all admins about the new registration
+        notifyAdminsAboutNewRegistration(savedUser);
 
+        // Don't generate token on registration - user must wait for admin approval
         return AuthResponse.builder()
-                .token(token)
                 .type("Bearer")
                 .userId(savedUser.getId())
                 .email(savedUser.getEmail())
                 .firstName(savedUser.getFirstName())
                 .lastName(savedUser.getLastName())
-                .message("Registration successful")
+                .message("Registration successful. Please wait for admin approval before logging in.")
                 .build();
+    }
+
+    /**
+     * Notifies all admins when a new user registers and is waiting for approval.
+     */
+    private void notifyAdminsAboutNewRegistration(User newUser) {
+        try {
+            // Find all admin users
+            List<User> admins = userRepository.findByRole(Role.ADMIN);
+            log.info("Found {} admin(s) to notify about new registration", admins.size());
+
+            for (User admin : admins) {
+                try {
+                    NotificationRequest notificationRequest = new NotificationRequest();
+                    notificationRequest.setUserId(admin.getId());
+                    notificationRequest.setTitle("Nouvelle inscription en attente");
+                    notificationRequest.setMessage(String.format(
+                            "L'utilisateur %s %s (%s) s'est inscrit et attend votre approbation.",
+                            newUser.getFirstName(),
+                            newUser.getLastName(),
+                            newUser.getEmail()
+                    ));
+                    notificationRequest.setType("REGISTRATION_APPROVAL");
+                    notificationRequest.setRelatedUserId(newUser.getId());
+
+                    notificationServiceClient.createNotification(notificationRequest);
+                    log.info("Notification sent to admin: {} ({})", admin.getEmail(), admin.getId());
+                } catch (Exception e) {
+                    log.error("Failed to send notification to admin {}: {}", admin.getEmail(), e.getMessage());
+                }
+            }
+        } catch (Exception e) {
+            log.error("Error notifying admins about new registration: {}", e.getMessage());
+            // Don't fail the registration if notification fails
+        }
     }
 
     public AuthResponse login(LoginRequest request) {
@@ -75,9 +118,14 @@ public class UserService {
             log.info("User synced successfully from user-service: {}", request.getEmail());
         }
 
-        log.info("User found: id={}, email={}, active={}, role={}", 
-                user.getId(), user.getEmail(), user.isActive(), user.getRole());
-        log.info("Stored password hash: {}", user.getPassword());
+        log.info("User found: id={}, email={}, active={}, pendingApproval={}, role={}", 
+                user.getId(), user.getEmail(), user.isActive(), user.isPendingApproval(), user.getRole());
+
+        // Check if user is pending approval (newly registered, not yet approved by admin)
+        if (user.isPendingApproval()) {
+            log.error("User account is pending admin approval");
+            throw new RuntimeException("Your account is pending approval. Please wait for admin to approve your registration.");
+        }
 
         if (!user.isActive()) {
             log.error("User account is deactivated");
