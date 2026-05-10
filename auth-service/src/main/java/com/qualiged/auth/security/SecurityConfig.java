@@ -26,6 +26,7 @@ public class SecurityConfig {
                 .csrf(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/auth/**", "/api/auth/**").permitAll()
+                        .requestMatchers("/auth/admin/**", "/api/auth/admin/**").permitAll()
                         .anyRequest().authenticated()
                 );
         return http.build();
