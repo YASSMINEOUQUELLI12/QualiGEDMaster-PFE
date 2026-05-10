@@ -14,6 +14,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 import java.util.HashMap;
 import java.util.List;
@@ -31,8 +32,10 @@ public class AdminController {
     private final KafkaProducerService kafkaProducerService;
     private final UserServiceClient userServiceClient;
 
+    @PreAuthorize("hasRole('ADMIN')")
     @GetMapping("/pending-users")
     public ResponseEntity<List<PendingUserResponse>> getPendingUsers() {
+        // Role validation enforced by @PreAuthorize annotation
         List<User> pendingUsers = userRepository.findByActiveFalseAndPendingApprovalTrue();
         List<PendingUserResponse> response = pendingUsers.stream()
                 .map(user -> PendingUserResponse.builder()
@@ -50,6 +53,7 @@ public class AdminController {
         return ResponseEntity.ok(response);
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @PostMapping("/approve-user/{userId}")
     public ResponseEntity<Map<String, String>> approveUser(
             @PathVariable Long userId,
@@ -79,6 +83,7 @@ public class AdminController {
         return ResponseEntity.ok(response);
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @PostMapping("/reject-user/{userId}")
     public ResponseEntity<Map<String, String>> rejectUser(
             @PathVariable Long userId,

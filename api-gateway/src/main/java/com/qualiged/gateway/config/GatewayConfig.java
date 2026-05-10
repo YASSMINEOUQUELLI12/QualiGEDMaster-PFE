@@ -19,7 +19,17 @@ public class GatewayConfig {
                 // Auth Service - Public routes (no JWT filter)
                 .route("auth-service", r -> r
                         .path("/api/auth/**")
-                        .filters(f -> f.stripPrefix(1))
+                        .filters(f -> f
+                                .stripPrefix(1)
+                                .rewritePath("/admin/(?<path>.*)", "/api/auth/admin/${path}"))
+                        .uri("http://localhost:8081"))
+                
+                // Auth Service Admin - Protected routes (with JWT filter)
+                .route("auth-service-admin", r -> r
+                        .path("/api/auth/admin/**")
+                        .filters(f -> f
+                                .stripPrefix(1)
+                                .filter(jwtAuthenticationFilter.apply(new JwtAuthenticationFilter.Config())))
                         .uri("http://localhost:8081"))
                 
                 // User Service - Protected routes (with JWT filter)
