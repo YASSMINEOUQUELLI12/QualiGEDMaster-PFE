@@ -1,83 +1,198 @@
-<div class="admin-approval-container">
-  <div class="header">
-    <h1>Approbation des inscriptions</h1>
-    <p class="subtitle">Gérez les nouvelles demandes d'inscription des utilisateurs</p>
-  </div>
+<div class="dashboard-layout">
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <div class="logo-box">
+        <img src="/assets/logo.jpg" alt="Logo" class="logo">
+      </div>
+      <span class="brand-name">QualiGEDMaster</span>
+    </div>
 
-  <!-- Messages -->
-  <div class="alert alert-success" *ngIf="successMessage">
-    <i class="icon-check"></i>
-    {{ successMessage }}
-  </div>
+    <nav class="sidebar-nav">
+      <a routerLink="/dashboard" class="nav-item">
+        <span class="nav-icon">📊</span>
+        <span class="nav-label">Tableau de bord</span>
+      </a>
+      <a routerLink="/documents" class="nav-item">
+        <span class="nav-icon">📄</span>
+        <span class="nav-label">Documents</span>
+      </a>
+      <a href="#" class="nav-item">
+        <span class="nav-icon">📁</span>
+        <span class="nav-label">Dossiers</span>
+      </a>
+      <a href="#" class="nav-item">
+        <span class="nav-icon">🤝</span>
+        <span class="nav-label">Partages</span>
+      </a>
+      <a href="#" class="nav-item">
+        <span class="nav-icon">✅</span>
+        <span class="nav-label">Tâches</span>
+      </a>
+      <a routerLink="/admin/approvals" class="nav-item active" *ngIf="userRole === 'ADMIN'">
+        <span class="nav-icon">📌</span>
+        <span class="nav-label">Approbations</span>
+        <span class="nav-badge" *ngIf="pendingUsers.length > 0">{{ pendingUsers.length }}</span>
+      </a>
+      <a routerLink="/users" class="nav-item" *ngIf="userRole === 'ADMIN'">
+        <span class="nav-icon">👥</span>
+        <span class="nav-label">Utilisateurs</span>
+      </a>
+      <a href="#" class="nav-item">
+        <span class="nav-icon">📦</span>
+        <span class="nav-label">Archives</span>
+      </a>
+      <a href="#" class="nav-item">
+        <span class="nav-icon">🗑️</span>
+        <span class="nav-label">Corbeille</span>
+      </a>
+      <div class="nav-spacer"></div>
+      <a href="#" class="nav-item">
+        <span class="nav-icon">⚙️</span>
+        <span class="nav-label">Paramètres</span>
+      </a>
+    </nav>
+  </aside>
 
-  <div class="alert alert-error" *ngIf="errorMessage">
-    <i class="icon-error"></i>
-    {{ errorMessage }}
-  </div>
+  <!-- Main Content -->
+  <main class="main-content">
+    <!-- Navbar -->
+    <header class="navbar">
+      <div class="search-bar">
+        <span class="search-icon">🔍</span>
+        <input type="text" placeholder="Rechercher un document, dossier...">
+      </div>
+      <div class="navbar-right">
+        <div class="notification-wrapper">
+          <button class="nav-btn notification-btn" (click)="toggleNotificationPanel()">
+            🔔
+            <span class="notification-badge" *ngIf="unreadCount > 0">{{ unreadCount }}</span>
+          </button>
 
-  <!-- Loading -->
-  <div class="loading-container" *ngIf="isLoading && !pendingUsers.length">
-    <div class="spinner"></div>
-    <p>Chargement des utilisateurs en attente...</p>
-  </div>
+          <!-- Notification Panel -->
+          <div class="notification-panel" *ngIf="showNotificationPanel" (click)="$event.stopPropagation()">
+            <div class="notification-header">
+              <h3>Notifications</h3>
+              <button class="btn-mark-all" (click)="markAllAsRead()" *ngIf="notifications.length > 0">Tout marquer comme lu</button>
+            </div>
 
-  <!-- Empty State -->
-  <div class="empty-state" *ngIf="!isLoading && pendingUsers.length === 0">
-    <div class="empty-icon">✓</div>
-    <h3>Aucune inscription en attente</h3>
-    <p>Toutes les demandes d'inscription ont été traitées.</p>
-  </div>
+            <div class="notification-list" *ngIf="notifications.length > 0">
+              <div class="notification-item" *ngFor="let notification of notifications"
+                   [class.unread]="!notification.read"
+                   (click)="markAsRead(notification.id)">
+                <div class="notification-icon" [class]="'icon-' + notification.type">
+                  {{ getNotificationIcon(notification.type) }}
+                </div>
+                <div class="notification-content">
+                  <p class="notification-title">{{ notification.title }}</p>
+                  <p class="notification-message">{{ notification.message }}</p>
+                  <span class="notification-time">{{ formatNotificationTime(notification.createdAt) }}</span>
+                </div>
+                <span class="unread-dot" *ngIf="!notification.read"></span>
+              </div>
+            </div>
 
-  <!-- Users List -->
-  <div class="users-grid" *ngIf="pendingUsers.length > 0">
-    <div class="user-card" *ngFor="let user of pendingUsers">
-      <div class="user-header">
-        <div class="user-avatar">
-          {{ user.firstName[0] }}{{ user.lastName[0] }}
+            <div class="notification-empty" *ngIf="notifications.length === 0">
+              <span class="empty-icon">🔔</span>
+              <p>Aucune notification</p>
+            </div>
+          </div>
         </div>
-        <div class="user-info">
-          <h3>{{ user.firstName }} {{ user.lastName }}</h3>
-          <p class="user-email">{{ user.email }}</p>
-          <span class="badge badge-pending">En attente</span>
+        <button class="nav-btn">❓</button>
+        <div class="user-profile" routerLink="/profile" style="cursor: pointer;" title="Mon profil">
+          <div class="avatar">{{ userInitials }}</div>
+          <div class="user-info">
+            <span class="user-name">{{ userFullName }}</span>
+            <span class="user-role">{{ userRole }}</span>
+          </div>
         </div>
+        <button class="btn-logout-minimal" (click)="logout()">Déconnexion</button>
+      </div>
+    </header>
+
+    <!-- Content -->
+    <div class="content-wrapper">
+      <div class="content-header">
+        <h1>Approbation des inscriptions</h1>
+        <p>Gérez les nouvelles demandes d'inscription des utilisateurs</p>
       </div>
 
-      <div class="user-details">
-        <div class="detail-row">
-          <span class="label">Nom d'utilisateur:</span>
-          <span class="value">{{ user.username || '-' }}</span>
-        </div>
-        <div class="detail-row">
-          <span class="label">Téléphone:</span>
-          <span class="value">{{ user.phone || '-' }}</span>
-        </div>
-        <div class="detail-row">
-          <span class="label">Département:</span>
-          <span class="value">{{ user.department || '-' }}</span>
-        </div>
-        <div class="detail-row">
-          <span class="label">Poste:</span>
-          <span class="value">{{ user.jobTitle || '-' }}</span>
-        </div>
-        <div class="detail-row">
-          <span class="label">Date d'inscription:</span>
-          <span class="value">{{ formatDate(user.createdAt) }}</span>
-        </div>
+      <!-- Messages -->
+      <div class="alert alert-success" *ngIf="successMessage">
+        <i class="icon-check"></i>
+        {{ successMessage }}
       </div>
 
-      <div class="user-actions">
-        <button class="btn btn-details" (click)="openDetailsModal(user)">
-          Détails
-        </button>
-        <button class="btn btn-reject" (click)="openRejectModal(user)">
-          Refuser
-        </button>
-        <button class="btn btn-approve" (click)="openApproveModal(user)">
-          Approuver
-        </button>
+      <div class="alert alert-error" *ngIf="errorMessage">
+        <i class="icon-error"></i>
+        {{ errorMessage }}
+      </div>
+
+      <!-- Loading -->
+      <div class="loading-container" *ngIf="isLoading && !pendingUsers.length">
+        <div class="spinner"></div>
+        <p>Chargement des utilisateurs en attente...</p>
+      </div>
+
+      <!-- Empty State -->
+      <div class="empty-state" *ngIf="!isLoading && pendingUsers.length === 0">
+        <div class="empty-icon">✓</div>
+        <h3>Aucune inscription en attente</h3>
+        <p>Toutes les demandes d'inscription ont été traitées.</p>
+      </div>
+
+      <!-- Users List -->
+      <div class="users-grid" *ngIf="pendingUsers.length > 0">
+        <div class="user-card" *ngFor="let user of pendingUsers">
+          <div class="user-header">
+            <div class="user-avatar">
+              {{ user.firstName[0] }}{{ user.lastName[0] }}
+            </div>
+            <div class="user-info">
+              <h3>{{ user.firstName }} {{ user.lastName }}</h3>
+              <p class="user-email">{{ user.email }}</p>
+              <span class="badge badge-pending">En attente</span>
+            </div>
+          </div>
+
+          <div class="user-details">
+            <div class="detail-row">
+              <span class="label">Nom d'utilisateur:</span>
+              <span class="value">{{ user.username || '-' }}</span>
+            </div>
+            <div class="detail-row">
+              <span class="label">Téléphone:</span>
+              <span class="value">{{ user.phone || '-' }}</span>
+            </div>
+            <div class="detail-row">
+              <span class="label">Département:</span>
+              <span class="value">{{ user.department || '-' }}</span>
+            </div>
+            <div class="detail-row">
+              <span class="label">Poste:</span>
+              <span class="value">{{ user.jobTitle || '-' }}</span>
+            </div>
+            <div class="detail-row">
+              <span class="label">Date d'inscription:</span>
+              <span class="value">{{ formatDate(user.createdAt) }}</span>
+            </div>
+          </div>
+
+          <div class="user-actions">
+            <button class="btn btn-details" (click)="openDetailsModal(user)">
+              Détails
+            </button>
+            <button class="btn btn-reject" (click)="openRejectModal(user)">
+              Refuser
+            </button>
+            <button class="btn btn-approve" (click)="openApproveModal(user)">
+              Approuver
+            </button>
+          </div>
+        </div>
       </div>
     </div>
-  </div>
+  </main>
 </div>
 
 <!-- Approve Modal -->

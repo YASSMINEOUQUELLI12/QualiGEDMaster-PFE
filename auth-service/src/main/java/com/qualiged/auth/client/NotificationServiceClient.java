@@ -15,10 +15,10 @@ import java.util.Map;
 @FeignClient(name = "notification-service", url = "http://localhost:8085")
 public interface NotificationServiceClient {
 
-    @PostMapping("/api/notifications")
+    @PostMapping("/notifications")
     ResponseEntity<Map<String, Object>> createNotification(@RequestBody NotificationRequest request);
 
-    @PostMapping("/api/notifications/send-email-and-notify")
+    @PostMapping("/notifications/send-email-and-notify")
     ResponseEntity<Map<String, String>> sendEmailAndNotify(@RequestBody EmailAndNotificationRequest request);
 
     @Data
