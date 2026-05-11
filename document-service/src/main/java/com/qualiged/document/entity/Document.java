@@ -10,6 +10,8 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OrderBy;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -34,8 +36,12 @@ public class Document {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false)
+    @Column(name = "owner_id", nullable = false)
     private Long userId;
+
+    // Backward compatibility for legacy schema variants that still enforce user_id.
+    @Column(name = "user_id")
+    private Long legacyUserId;
 
     @Column(nullable = false)
     private String title;
@@ -62,8 +68,29 @@ public class Document {
     @Column
     private String currentStoredPath;
 
+    @Column
+    private String validationComment;
+
+    @Column
+    private LocalDateTime validationDate;
+
+    @Column(nullable = false)
+    @Builder.Default
+    private boolean deleted = false;
+
     @OneToMany(mappedBy = "document", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("versionNumber DESC")
     @Builder.Default
     private List<DocumentVersion> versions = new ArrayList<>();
+
+    @PrePersist
+    @PreUpdate
+    private void syncOwnerColumns() {
+        if (userId == null && legacyUserId != null) {
+            userId = legacyUserId;
+        }
+        if (legacyUserId == null && userId != null) {
+            legacyUserId = userId;
+        }
+    }
 }

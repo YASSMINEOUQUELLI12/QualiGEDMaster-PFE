@@ -238,6 +238,14 @@ export class DashboardComponent implements OnInit {
     console.log('Action:', action);
   }
 
+
+  onRecentDocumentClick(doc: Document) {
+    this.router.navigate(['/documents'], {
+      queryParams: {
+        selected: doc.id
+      }
+    });
+  }
   logout(): void {
     this.authService.logout();
     this.router.navigate(['/login']);

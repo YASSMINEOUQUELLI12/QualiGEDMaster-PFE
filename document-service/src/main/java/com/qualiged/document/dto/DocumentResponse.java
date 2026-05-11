@@ -18,5 +18,8 @@ public class DocumentResponse {
     private DocumentStatus statut;
     private Integer currentVersion;
     private String currentFileName;
+    private String validationComment;
+    private LocalDateTime validationDate;
+    private boolean deleted;
     private List<DocumentVersionResponse> versions;
 }

@@ -2,8 +2,10 @@ package com.qualiged.document.controller;
 
 import com.qualiged.document.dto.DocumentCreateRequest;
 import com.qualiged.document.dto.DocumentResponse;
+import com.qualiged.document.dto.DocumentSearchResponse;
 import com.qualiged.document.dto.DocumentStatusUpdateRequest;
 import com.qualiged.document.dto.DocumentUpdateRequest;
+import com.qualiged.document.entity.DocumentStatus;
 import com.qualiged.document.security.JwtUtil;
 import com.qualiged.document.service.DocumentService;
 import jakarta.validation.Valid;
@@ -27,6 +29,7 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.bind.annotation.RequestPart;
 
 import java.util.List;
+import java.time.LocalDate;
 
 @RestController
 @RequestMapping("/documents")
@@ -45,12 +48,20 @@ public class DocumentController {
     }
 
     @GetMapping
-    public ResponseEntity<List<DocumentResponse>> getDocuments(
+    public ResponseEntity<DocumentSearchResponse> getDocuments(
             @RequestHeader("Authorization") String authorization,
             @RequestParam(required = false) String title,
-            @RequestParam(required = false) String type) {
+            @RequestParam(required = false) String type,
+            @RequestParam(required = false) String author,
+            @RequestParam(required = false) DocumentStatus status,
+            @RequestParam(required = false) LocalDate fromDate,
+            @RequestParam(required = false) LocalDate toDate,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(defaultValue = "false") boolean archived,
+            @RequestParam(defaultValue = "false") boolean deleted) {
         Long userId = extractUserIdFromBearer(authorization);
-        return ResponseEntity.ok(documentService.getDocuments(userId, title, type));
+        return ResponseEntity.ok(documentService.getDocuments(userId, title, type, author, status, fromDate, toDate, page, size, archived, deleted));
     }
 
     @GetMapping("/{id}")
@@ -88,6 +99,17 @@ public class DocumentController {
         return ResponseEntity.ok(documentService.uploadDocument(userId, id, file));
     }
 
+    @PostMapping("/upload")
+    public ResponseEntity<DocumentResponse> uploadNewDocument(
+            @RequestHeader("Authorization") String authorization,
+            @RequestPart("file") MultipartFile file,
+            @RequestPart("title") String title,
+            @RequestPart("type") String type,
+            @RequestPart("author") String author) {
+        Long userId = extractUserIdFromBearer(authorization);
+        return ResponseEntity.ok(documentService.uploadNewDocument(userId, file, title, type, author));
+    }
+
     @GetMapping("/{id}/download")
     public ResponseEntity<Resource> download(
             @RequestHeader("Authorization") String authorization,
@@ -101,6 +123,20 @@ public class DocumentController {
                 .body(resource);
     }
 
+    @GetMapping("/{id}/versions/{versionId}/download")
+    public ResponseEntity<Resource> downloadVersion(
+            @RequestHeader("Authorization") String authorization,
+            @PathVariable Long id,
+            @PathVariable Long versionId) {
+        Long userId = extractUserIdFromBearer(authorization);
+        Resource resource = documentService.downloadVersion(userId, id, versionId);
+        String fileName = resource.getFilename() != null ? resource.getFilename() : "version";
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + fileName + "\"")
+                .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                .body(resource);
+    }
+
     @PatchMapping("/{id}/status")
     public ResponseEntity<DocumentResponse> changeStatus(
             @RequestHeader("Authorization") String authorization,
@@ -108,6 +144,31 @@ public class DocumentController {
             @Valid @RequestBody DocumentStatusUpdateRequest request) {
         Long userId = extractUserIdFromBearer(authorization);
         return ResponseEntity.ok(documentService.changeStatus(userId, id, request));
+    }
+
+    @PatchMapping("/{id}/archive")
+    public ResponseEntity<DocumentResponse> archiveDocument(
+            @RequestHeader("Authorization") String authorization,
+            @PathVariable Long id) {
+        Long userId = extractUserIdFromBearer(authorization);
+        return ResponseEntity.ok(documentService.archiveDocument(userId, id));
+    }
+
+    @PatchMapping("/{id}/restore")
+    public ResponseEntity<DocumentResponse> restoreDocument(
+            @RequestHeader("Authorization") String authorization,
+            @PathVariable Long id) {
+        Long userId = extractUserIdFromBearer(authorization);
+        return ResponseEntity.ok(documentService.restoreDocument(userId, id));
+    }
+
+    @DeleteMapping("/{id}/hard")
+    public ResponseEntity<Void> hardDeleteDocument(
+            @RequestHeader("Authorization") String authorization,
+            @PathVariable Long id) {
+        Long userId = extractUserIdFromBearer(authorization);
+        documentService.hardDeleteDocument(userId, id);
+        return ResponseEntity.noContent().build();
     }
 
     private Long extractUserIdFromBearer(String authorization) {

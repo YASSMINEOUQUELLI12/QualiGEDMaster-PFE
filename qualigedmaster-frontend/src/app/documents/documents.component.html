@@ -76,30 +76,33 @@
       <p *ngIf="loading" class="loading-hint">Chargement des documents…</p>
 
       <div class="documents-form-grid">
-        <section class="chart-section">
+        <section id="nouveau-document" class="chart-section">
           <div class="section-header">
             <h3>Nouveau document</h3>
           </div>
-          <div class="doc-forms">
-            <div class="form-group">
+          <div class="doc-forms create-premium-panel">
+            <div class="form-group create-field">
               <label for="doc-title">Titre</label>
-              <input
-                id="doc-title"
-                type="text"
-                class="form-input"
-                [(ngModel)]="newDocument.title"
-                name="docTitle"
-                placeholder="Titre du document"
-              >
+              <div class="create-input-shell">
+                <span class="create-leading-icon">📄</span>
+                <input
+                  id="doc-title"
+                  type="text"
+                  class="form-input premium-create-input"
+                  [(ngModel)]="newDocument.title"
+                  name="docTitle"
+                  placeholder="Titre du document"
+                >
+              </div>
             </div>
             <div class="form-row-doc">
-              <div class="form-group">
+              <div class="form-group create-field">
                 <label for="doc-type">Type</label>
                 <div class="doc-type-select-shell">
-                  <span class="type-leading-icon type-file-icon type-icon-all"></span>
+                  <span class="type-leading-icon type-file-icon" [ngClass]="selectedCreateTypeIconClass"></span>
                   <select
                     id="doc-type"
-                    class="form-input doc-type-select"
+                    class="form-input doc-type-select premium-create-select"
                     [(ngModel)]="newDocument.type"
                     name="docType"
                   >
@@ -109,19 +112,33 @@
                   <span class="type-chevron">⌄</span>
                 </div>
               </div>
-              <div class="form-group">
+              <div class="form-group create-field">
                 <label for="doc-author">Auteur</label>
-                <input
-                  id="doc-author"
-                  type="text"
-                  class="form-input"
-                  [(ngModel)]="newDocument.author"
-                  name="docAuthor"
-                  placeholder="Nom de l’auteur"
-                >
+                <div class="create-input-shell">
+                  <span class="create-leading-icon">👤</span>
+                  <input
+                    id="doc-author"
+                    type="text"
+                    class="form-input premium-create-input"
+                    [(ngModel)]="newDocument.author"
+                    name="docAuthor"
+                    placeholder="Nom de l’auteur"
+                  >
+                </div>
               </div>
             </div>
-            <button type="button" class="btn-primary" (click)="createDocument()">Créer le document</button>
+            <div class="form-group create-field">
+              <label for="doc-file">Fichier (PDF/DOCX/Image)</label>
+              <div class="file-picker-shell">
+                <label class="file-picker-trigger" for="doc-file">⭳</label>
+                <div class="file-picker-content">
+                  <label class="file-picker-title" for="doc-file">Choisir un fichier</label>
+                  <span class="file-picker-name">{{ getSelectedNewDocumentFileName() }}</span>
+                </div>
+                <input id="doc-file" type="file" class="premium-file-input-hidden" (change)="onNewDocumentFileSelected($event)">
+              </div>
+            </div>
+            <button type="button" class="btn-primary create-btn-primary" (click)="createDocument()">📄 Créer le document</button>
           </div>
         </section>
 
@@ -129,26 +146,29 @@
           <div class="section-header">
             <h3>Recherche</h3>
           </div>
-          <div class="doc-forms">
-            <div class="form-row-doc">
-              <div class="form-group">
+          <div class="doc-forms search-premium-panel">
+            <div class="form-row-doc search-grid-top">
+              <div class="form-group search-field">
                 <label for="search-title">Par titre</label>
-                <input
-                  id="search-title"
-                  type="text"
-                  class="form-input"
-                  [(ngModel)]="titleSearch"
-                  name="titleSearch"
-                  placeholder="Mot-clé dans le titre"
-                >
+                <div class="search-input-shell">
+                  <span class="search-leading-icon">🔍</span>
+                  <input
+                    id="search-title"
+                    type="text"
+                    class="form-input premium-search-input"
+                    [(ngModel)]="titleSearch"
+                    name="titleSearch"
+                    placeholder="Mot-clé dans le titre"
+                  >
+                </div>
               </div>
-              <div class="form-group">
+              <div class="form-group search-field">
                 <label for="search-type">Par type</label>
                 <div class="file-type-dropdown" [class.open]="isFileTypeMenuOpen">
                   <button
                     id="search-type"
                     type="button"
-                    class="file-type-trigger"
+                    class="file-type-trigger premium-select-trigger"
                     (click)="toggleFileTypeMenu()"
                     [attr.aria-expanded]="isFileTypeMenuOpen"
                   >
@@ -171,20 +191,78 @@
                   </div>
                 </div>
               </div>
+              <div class="form-group search-field">
+                <label for="search-author">Par auteur</label>
+                <div class="search-input-shell">
+                  <span class="search-leading-icon">👤</span>
+                  <input
+                    id="search-author"
+                    type="text"
+                    class="form-input premium-search-input"
+                    [(ngModel)]="authorSearch"
+                    name="authorSearch"
+                    placeholder="Auteur"
+                    (input)="loadDocuments()"
+                  >
+                </div>
+              </div>
+              <div class="form-group search-field">
+                <label for="search-status">Par statut</label>
+                <div class="search-input-shell">
+                  <span class="search-leading-icon">☰</span>
+                  <select id="search-status" class="form-input premium-search-input premium-select-input" [ngModel]="statusSearch" (ngModelChange)="onStatusFilterChange($event)" name="statusSearch">
+                    <option value="">Tous</option>
+                    <option value="EN_ATTENTE">En attente</option>
+                    <option value="VALIDE">Validé</option>
+                    <option value="REJETE">Rejeté</option>
+                    <option value="ARCHIVE">Archivé</option>
+                  </select>
+                </div>
+              </div>
             </div>
-            <button type="button" class="btn-primary" (click)="loadDocuments()">Appliquer les filtres</button>
+            <div class="form-row-doc search-grid-dates">
+              <div class="form-group search-field">
+                <label for="search-from-date">Date début</label>
+                <div class="search-input-shell">
+                  <span class="search-leading-icon">🗓</span>
+                  <input id="search-from-date" type="date" class="form-input premium-search-input" [(ngModel)]="fromDateSearch" name="fromDateSearch" (change)="loadDocuments()">
+                </div>
+              </div>
+              <div class="form-group search-field">
+                <label for="search-to-date">Date fin</label>
+                <div class="search-input-shell">
+                  <span class="search-leading-icon">🗓</span>
+                  <input id="search-to-date" type="date" class="form-input premium-search-input" [(ngModel)]="toDateSearch" name="toDateSearch" (change)="loadDocuments()">
+                </div>
+              </div>
+            </div>
+            <div class="form-row-doc search-actions-row">
+              <button type="button" class="btn-primary search-btn search-btn-primary" (click)="loadDocuments()">⏳ Appliquer les filtres</button>
+              <button type="button" class="btn-primary search-btn search-btn-secondary" (click)="onToggleArchived()">📁 {{ showArchived ? 'Masquer archives' : 'Voir archives' }}</button>
+              <button type="button" class="btn-primary search-btn search-btn-secondary" (click)="onToggleTrash()">🗑 {{ showTrash ? 'Masquer corbeille' : 'Voir corbeille' }}</button>
+            </div>
           </div>
         </section>
       </div>
 
-      <section class="docs-section documents-table-section">
+      <section id="liste-documents" class="docs-section documents-table-section">
         <div class="section-header">
           <h3>Liste des documents</h3>
-          <span class="doc-count">{{ documents.length }} document(s)</span>
+          <span class="doc-count">{{ totalDocuments || documents.length }} document(s)</span>
         </div>
 
         <div class="table-scroll" *ngIf="!loading">
           <table class="documents-table">
+            <colgroup>
+              <col class="col-doc-title" />
+              <col class="col-doc-type" />
+              <col class="col-doc-author" />
+              <col class="col-doc-date" />
+              <col class="col-doc-status" />
+              <col class="col-doc-version" />
+              <col class="col-doc-history" />
+              <col class="col-doc-actions" />
+            </colgroup>
             <thead>
               <tr>
                 <th>Titre</th>
@@ -194,16 +272,13 @@
                 <th>Statut</th>
                 <th>Version</th>
                 <th>Historique</th>
-                <th>Actions</th>
+                <th class="th-actions-main" scope="col">Actions</th>
               </tr>
             </thead>
             <tbody>
               <tr *ngFor="let doc of documents">
                 <td class="cell-title">
-                  <span class="doc-type-icon" [ngClass]="'doc-type-' + getDocumentTypeClass(doc.type)">
-                    {{ getDocumentTypeIcon(doc.type) }}
-                  </span>
-                  {{ doc.title }}
+                  <span class="cell-title-text" [attr.title]="doc.title">{{ doc.title }}</span>
                 </td>
                 <td class="cell-type">
                   <span
@@ -213,43 +288,96 @@
                   ></span>
                   <span class="cell-type-label">{{ getDocumentTypeLabel(doc.type) }}</span>
                 </td>
-                <td>{{ doc.author }}</td>
-                <td>{{ doc.dateCreation | date: 'short' }}</td>
-                <td>
+                <td class="cell-meta">
+                  <span class="cell-meta-text" [attr.title]="doc.author">{{ doc.author }}</span>
+                </td>
+                <td class="cell-meta cell-meta-nowrap">{{ doc.dateCreation | date: 'short' }}</td>
+                <td class="cell-status">
                   <span class="status-badge" [ngClass]="statusClass(doc.statut)">{{ statusLabel(doc.statut) }}</span>
                 </td>
-                <td>v{{ doc.currentVersion }}</td>
+                <td class="cell-version">v{{ doc.currentVersion }}</td>
                 <td class="cell-versions">
-                  <span *ngFor="let version of doc.versions; let last = last">
-                    v{{ version.versionNumber }}<span *ngIf="!last"> · </span>
-                  </span>
-                  <span *ngIf="!doc.versions?.length" class="muted">—</span>
-                </td>
-                <td>
-                  <div class="action-grid">
-                    <label class="action-item action-item-file" title="Fichier">
-                      <span class="action-icon-btn action-icon-view">👁</span>
-                      <input type="file" class="file-action-input" (change)="onFileSelected($event, doc.id)">
-                    </label>
-                    <button type="button" class="action-item" (click)="upload(doc.id)" title="Upload">
-                      <span class="action-icon-btn action-icon-upload">⬆</span>
-                    </button>
-                    <ng-container *ngIf="canChangeStatus(doc)">
-                      <button type="button" class="action-item" (click)="updateStatus(doc.id, 'VALIDE')" title="Valider">
-                        <span class="action-icon-btn action-icon-validate">✔</span>
-                      </button>
-                      <button type="button" class="action-item" (click)="updateStatus(doc.id, 'REJETE')" title="Rejeter">
-                        <span class="action-icon-btn action-icon-reject">✖</span>
-                      </button>
+                  <span class="cell-versions-inner">
+                    <ng-container *ngFor="let version of doc.versions; let last = last">
+                      <span>v{{ version.versionNumber }}</span><span *ngIf="!last"> · </span>
                     </ng-container>
-                    <button type="button" class="action-item" (click)="deleteDocument(doc.id)" title="Supprimer">
-                      <span class="action-icon-btn action-icon-delete">🗑</span>
+                    <span *ngIf="!doc.versions?.length" class="muted">—</span>
+                  </span>
+                </td>
+                <td class="td-actions-main">
+                  <div class="doc-actions-inline" role="group" [attr.aria-label]="'Actions pour ' + doc.title">
+                    <button type="button" class="doc-action-btn" (click)="openConsultDocument(doc)" aria-label="Consulter le document">
+                      <svg class="doc-action-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
+                    </button>
+                    <button type="button" class="doc-action-btn" (click)="openEditDocument(doc)" aria-label="Modifier le document">
+                      <svg class="doc-action-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                    </button>
+                    <button type="button" class="doc-action-btn" (click)="downloadDocument(doc)" aria-label="Télécharger le document">
+                      <svg class="doc-action-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12m0 0l-4-4m4 4l4-4"/><path d="M4 20h16"/></svg>
+                    </button>
+                    <button type="button" class="doc-action-btn doc-action-btn--danger" (click)="deleteDocument(doc.id)" aria-label="Supprimer le document">
+                      <svg class="doc-action-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6"/><path d="M10 11v6M14 11v6"/></svg>
                     </button>
                   </div>
                 </td>
               </tr>
             </tbody>
           </table>
+        </div>
+      </section>
+
+      <div class="doc-modal-backdrop" *ngIf="isConsultModalOpen && consultedDocument" (click)="closeConsultDocument()"></div>
+      <section class="chart-section doc-modal-panel" *ngIf="isConsultModalOpen && consultedDocument" (click)="$event.stopPropagation()">
+        <div class="section-header">
+          <h3>Consulter document</h3>
+          <button type="button" class="doc-modal-close" (click)="closeConsultDocument()" aria-label="Fermer">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+        <div class="doc-forms">
+          <p><strong>Titre :</strong> {{ consultedDocument.title }}</p>
+          <p><strong>Type :</strong> {{ consultedDocument.type }}</p>
+          <p><strong>Auteur :</strong> {{ consultedDocument.author }}</p>
+          <p><strong>Statut :</strong> {{ statusLabel(consultedDocument.statut) }}</p>
+          <p><strong>Date création :</strong> {{ consultedDocument.dateCreation | date: 'short' }}</p>
+          <p><strong>Version actuelle :</strong> v{{ consultedDocument.currentVersion }}</p>
+          <p *ngIf="consultedDocument.currentFileName"><strong>Fichier :</strong> {{ consultedDocument.currentFileName }}</p>
+          <div *ngIf="consultedDocument.versions?.length">
+            <p><strong>Historique des versions</strong></p>
+            <ul class="version-consult-list">
+              <li *ngFor="let v of consultedDocument.versions">v{{ v.versionNumber }} — {{ v.fileName }} ({{ v.uploadedAt | date: 'short' }})</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <div class="doc-modal-backdrop" *ngIf="isEditModalOpen" (click)="closeEditDocument()"></div>
+      <section class="chart-section doc-modal-panel" *ngIf="isEditModalOpen" (click)="$event.stopPropagation()">
+        <div class="section-header">
+          <h3>Modifier document</h3>
+          <button type="button" class="doc-modal-close" (click)="closeEditDocument()" aria-label="Fermer">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+        <div class="doc-forms">
+          <div class="form-group create-field">
+            <label for="edit-title">Titre</label>
+            <input id="edit-title" type="text" class="form-input premium-create-input" [(ngModel)]="editDocument.title" name="editTitle">
+          </div>
+          <div class="form-group create-field">
+            <label for="edit-type">Type</label>
+            <select id="edit-type" class="form-input premium-create-input" [(ngModel)]="editDocument.type" name="editType">
+              <option *ngFor="let type of documentTypeOptions" [value]="type.value">{{ type.label }}</option>
+            </select>
+          </div>
+          <div class="form-group create-field">
+            <label for="edit-author">Auteur</label>
+            <input id="edit-author" type="text" class="form-input premium-create-input" [(ngModel)]="editDocument.author" name="editAuthor">
+          </div>
+          <div class="form-row-doc">
+            <button type="button" class="btn-primary" (click)="saveEditDocument()">Enregistrer</button>
+            <button type="button" class="btn-primary" (click)="closeEditDocument()">Annuler</button>
+          </div>
         </div>
       </section>
     </div>

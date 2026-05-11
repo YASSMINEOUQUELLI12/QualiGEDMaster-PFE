@@ -2,6 +2,7 @@ package com.qualiged.document.service.impl;
 
 import com.qualiged.document.dto.DocumentCreateRequest;
 import com.qualiged.document.dto.DocumentResponse;
+import com.qualiged.document.dto.DocumentSearchResponse;
 import com.qualiged.document.dto.DocumentStatusUpdateRequest;
 import com.qualiged.document.dto.DocumentUpdateRequest;
 import com.qualiged.document.dto.DocumentVersionResponse;
@@ -12,6 +13,9 @@ import com.qualiged.document.exception.NotFoundException;
 import com.qualiged.document.repository.DocumentRepository;
 import com.qualiged.document.service.DocumentService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.PathResource;
 import org.springframework.core.io.Resource;
@@ -26,6 +30,8 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.time.LocalDateTime;
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -55,11 +61,29 @@ public class DocumentServiceImpl implements DocumentService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<DocumentResponse> getDocuments(Long userId, String title, String type) {
-        return documentRepository.search(userId, title, type)
-                .stream()
-                .map(this::toResponse)
-                .toList();
+    public DocumentSearchResponse getDocuments(Long userId, String title, String type, String author, DocumentStatus status, LocalDate fromDate, LocalDate toDate, int page, int size, boolean archived, boolean deleted) {
+        Pageable pageable = PageRequest.of(Math.max(page, 0), Math.max(size, 1));
+        DocumentStatus effectiveStatus = archived ? DocumentStatus.ARCHIVE : status;
+        LocalDateTime fromDateTime = fromDate != null ? fromDate.atStartOfDay() : null;
+        LocalDateTime toDateTime = toDate != null ? toDate.atTime(LocalTime.MAX) : null;
+        Page<Document> resultPage = documentRepository.searchAccessible(
+                userId,
+                normalize(title),
+                normalize(type),
+                normalize(author),
+                effectiveStatus,
+                fromDateTime,
+                toDateTime,
+                deleted,
+                pageable
+        );
+        return DocumentSearchResponse.builder()
+                .items(resultPage.getContent().stream().map(this::toResponse).toList())
+                .page(resultPage.getNumber())
+                .size(resultPage.getSize())
+                .totalElements(resultPage.getTotalElements())
+                .totalPages(resultPage.getTotalPages())
+                .build();
     }
 
     @Override
@@ -79,11 +103,7 @@ public class DocumentServiceImpl implements DocumentService {
 
     @Override
     public void deleteDocument(Long userId, Long id) {
-        Document document = getOwnedDocument(userId, id);
-        for (DocumentVersion version : document.getVersions()) {
-            deletePhysicalFile(version.getStoredPath());
-        }
-        documentRepository.delete(document);
+        softDeleteDocument(userId, id);
     }
 
     @Override
@@ -101,6 +121,7 @@ public class DocumentServiceImpl implements DocumentService {
                 .document(document)
                 .versionNumber(nextVersion)
                 .fileName(StringUtils.hasText(file.getOriginalFilename()) ? file.getOriginalFilename() : "document")
+                .author(document.getAuthor())
                 .storedPath(targetPath.toString())
                 .uploadedAt(LocalDateTime.now())
                 .build();
@@ -110,6 +131,25 @@ public class DocumentServiceImpl implements DocumentService {
         document.setCurrentFileName(version.getFileName());
         document.setCurrentStoredPath(version.getStoredPath());
         return toResponse(documentRepository.save(document));
+    }
+
+    @Override
+    public DocumentResponse uploadNewDocument(Long userId, MultipartFile file, String title, String type, String author) {
+        if (!StringUtils.hasText(title) || !StringUtils.hasText(type) || !StringUtils.hasText(author)) {
+            throw new IllegalArgumentException("Titre, type et auteur sont obligatoires");
+        }
+        Document document = Document.builder()
+                .userId(userId)
+                .title(title)
+                .type(type)
+                .author(author)
+                .dateCreation(LocalDateTime.now())
+                .statut(DocumentStatus.EN_ATTENTE)
+                .currentVersion(0)
+                .deleted(false)
+                .build();
+        Document saved = documentRepository.save(document);
+        return uploadDocument(userId, saved.getId(), file);
     }
 
     @Override
@@ -127,6 +167,21 @@ public class DocumentServiceImpl implements DocumentService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public Resource downloadVersion(Long userId, Long id, Long versionId) {
+        Document document = getOwnedDocument(userId, id);
+        DocumentVersion version = document.getVersions().stream()
+                .filter(v -> versionId.equals(v.getId()))
+                .findFirst()
+                .orElseThrow(() -> new NotFoundException("Version introuvable"));
+        PathResource resource = new PathResource(Paths.get(version.getStoredPath()));
+        if (!resource.exists() || !resource.isReadable()) {
+            throw new NotFoundException("Fichier de version introuvable");
+        }
+        return resource;
+    }
+
+    @Override
     public DocumentResponse changeStatus(Long userId, Long id, DocumentStatusUpdateRequest request) {
         Document document = getOwnedDocument(userId, id);
         DocumentStatus newStatus = request.getStatut();
@@ -139,11 +194,48 @@ public class DocumentServiceImpl implements DocumentService {
             }
         }
         document.setStatut(newStatus);
+        if (newStatus == DocumentStatus.VALIDE || newStatus == DocumentStatus.REJETE) {
+            document.setValidationDate(LocalDateTime.now());
+            document.setValidationComment(request.getValidationComment());
+        }
         return toResponse(documentRepository.save(document));
     }
 
+    @Override
+    public DocumentResponse archiveDocument(Long userId, Long id) {
+        Document document = getOwnedDocument(userId, id);
+        document.setStatut(DocumentStatus.ARCHIVE);
+        return toResponse(documentRepository.save(document));
+    }
+
+    @Override
+    public DocumentResponse restoreDocument(Long userId, Long id) {
+        Document document = getOwnedDocument(userId, id);
+        if (document.isDeleted()) {
+            document.setDeleted(false);
+        }
+        document.setStatut(DocumentStatus.EN_ATTENTE);
+        return toResponse(documentRepository.save(document));
+    }
+
+    @Override
+    public void softDeleteDocument(Long userId, Long id) {
+        Document document = getOwnedDocument(userId, id);
+        document.setDeleted(true);
+        documentRepository.save(document);
+    }
+
+    @Override
+    public void hardDeleteDocument(Long userId, Long id) {
+        Document document = getOwnedDocument(userId, id);
+        for (DocumentVersion version : document.getVersions()) {
+            deletePhysicalFile(version.getStoredPath());
+        }
+        documentRepository.delete(document);
+    }
+
     private Document getOwnedDocument(Long userId, Long id) {
-        return documentRepository.findByIdAndUserId(id, userId)
+        return documentRepository.findAccessibleById(id, userId)
                 .orElseThrow(() -> new NotFoundException("Document non trouvé"));
     }
 
@@ -188,6 +280,9 @@ public class DocumentServiceImpl implements DocumentService {
                 .statut(document.getStatut())
                 .currentVersion(document.getCurrentVersion())
                 .currentFileName(document.getCurrentFileName())
+                .validationComment(document.getValidationComment())
+                .validationDate(document.getValidationDate())
+                .deleted(document.isDeleted())
                 .versions(document.getVersions().stream().map(v -> DocumentVersionResponse.builder()
                         .id(v.getId())
                         .versionNumber(v.getVersionNumber())
@@ -195,5 +290,9 @@ public class DocumentServiceImpl implements DocumentService {
                         .uploadedAt(v.getUploadedAt())
                         .build()).toList())
                 .build();
+    }
+
+    private String normalize(String value) {
+        return StringUtils.hasText(value) ? value : null;
     }
 }

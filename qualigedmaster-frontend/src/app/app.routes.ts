@@ -16,14 +16,19 @@ export const routes: Routes = [
   { path: 'welcome', component: WelcomeComponent },
   { path: 'login', component: LoginComponent },
   { path: 'register', component: RegisterComponent },
+
+  // Protected routes
   { path: 'dashboard', component: DashboardComponent, canActivate: [authGuardFn] },
   { path: 'documents', component: DocumentsComponent, canActivate: [authGuardFn] },
-  // Admin Routes (protected - ADMIN only)
+
+  // Admin Routes
   { path: 'admin/approvals', component: AdminApprovalComponent, canActivate: [authGuardFn, AdminGuard] },
 
-  // User Management Routes (protected - ADMIN only)
+  // User Management Routes
   { path: 'users', component: UserListComponent, canActivate: [authGuardFn, AdminGuard] },
   { path: 'users/new', component: UserFormComponent, canActivate: [authGuardFn, AdminGuard] },
   { path: 'users/edit/:id', component: UserFormComponent, canActivate: [authGuardFn, AdminGuard] },
+
+  // Profile
   { path: 'profile', component: UserProfileComponent, canActivate: [authGuardFn] }
 ];
