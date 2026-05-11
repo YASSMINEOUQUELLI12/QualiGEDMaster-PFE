@@ -16,10 +16,19 @@ public class GatewayConfig {
     @Bean
     public RouteLocator customRouteLocator(RouteLocatorBuilder builder) {
         return builder.routes()
-                // Auth Service - Public routes (no JWT filter)
+                // Auth Service Admin - Protected routes FIRST (more specific)
+                .route("auth-service-admin", r -> r
+                        .path("/api/auth/admin/**")
+                        .filters(f -> f
+                                .stripPrefix(1)
+                                .filter(jwtAuthenticationFilter.apply(new JwtAuthenticationFilter.Config())))
+                        .uri("http://localhost:8081"))
+                
+                // Auth Service - Public routes (no JWT filter, no rewrite needed)
                 .route("auth-service", r -> r
                         .path("/api/auth/**")
-                        .filters(f -> f.stripPrefix(1))
+                        .filters(f -> f
+                                .stripPrefix(1))
                         .uri("http://localhost:8081"))
                 
                 // User Service - Protected routes (with JWT filter)

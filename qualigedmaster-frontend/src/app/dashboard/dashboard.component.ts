@@ -238,6 +238,7 @@ export class DashboardComponent implements OnInit {
     console.log('Action:', action);
   }
 
+
   onRecentDocumentClick(doc: Document) {
     this.router.navigate(['/documents'], {
       queryParams: {
@@ -245,7 +246,6 @@ export class DashboardComponent implements OnInit {
       }
     });
   }
-
   logout(): void {
     this.authService.logout();
     this.router.navigate(['/login']);
