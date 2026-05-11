@@ -10,4 +10,5 @@ import lombok.Setter;
 public class DocumentStatusUpdateRequest {
     @NotNull
     private DocumentStatus statut;
+    private String validationComment;
 }

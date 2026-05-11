@@ -16,7 +16,21 @@ export class DocumentsComponent implements OnInit {
   documents: DocumentModel[] = [];
   titleSearch = '';
   typeSearch = '';
+  authorSearch = '';
+  statusSearch: DocumentStatus | '' = '';
+  fromDateSearch = '';
+  toDateSearch = '';
+  showArchived = false;
+  showTrash = false;
   isFileTypeMenuOpen = false;
+  totalDocuments = 0;
+
+  isConsultModalOpen = false;
+  consultedDocument: DocumentModel | null = null;
+
+  isEditModalOpen = false;
+  editingDocumentId: number | null = null;
+  editDocument = { title: '', type: '', author: '' };
 
   readonly fileTypeOptions = [
     { label: 'Tous les types', value: '', iconClass: 'type-icon-all' },
@@ -38,7 +52,7 @@ export class DocumentsComponent implements OnInit {
     author: ''
   };
 
-  selectedFiles: Record<number, File> = {};
+  selectedNewDocumentFile: File | null = null;
   loading = false;
   errorMessage = '';
 
@@ -76,9 +90,21 @@ export class DocumentsComponent implements OnInit {
   loadDocuments(): void {
     this.loading = true;
     this.errorMessage = '';
-    this.documentService.getDocuments(this.titleSearch, this.typeSearch).subscribe({
+    this.documentService.getDocuments({
+      title: this.titleSearch,
+      type: this.typeSearch,
+      author: this.authorSearch,
+      status: this.statusSearch,
+      fromDate: this.fromDateSearch || undefined,
+      toDate: this.toDateSearch || undefined,
+      archived: this.showArchived,
+      deleted: this.showTrash,
+      page: 0,
+      size: 200
+    }).subscribe({
       next: (data) => {
-        this.documents = data;
+        this.documents = data.items || [];
+        this.totalDocuments = data.totalElements || this.documents.length;
         this.loading = false;
       },
       error: (err) => {
@@ -93,9 +119,13 @@ export class DocumentsComponent implements OnInit {
       this.errorMessage = 'Veuillez remplir titre, type et auteur.';
       return;
     }
-    this.documentService.createDocument(this.newDocument).subscribe({
+    const upload$ = this.selectedNewDocumentFile
+      ? this.documentService.uploadNewDocument(this.selectedNewDocumentFile, this.newDocument)
+      : this.documentService.createDocument(this.newDocument);
+    upload$.subscribe({
       next: () => {
         this.newDocument = { title: '', type: '', author: '' };
+        this.selectedNewDocumentFile = null;
         this.loadDocuments();
       },
       error: (err) => {
@@ -104,32 +134,64 @@ export class DocumentsComponent implements OnInit {
     });
   }
 
-  onFileSelected(event: Event, documentId: number): void {
+  onNewDocumentFileSelected(event: Event): void {
     const input = event.target as HTMLInputElement;
     if (input.files && input.files.length > 0) {
-      this.selectedFiles[documentId] = input.files[0];
+      const file = input.files[0];
+      if (!this.isAllowedFileType(file)) {
+        this.errorMessage = 'Formats autorisés: PDF, DOCX, images';
+        return;
+      }
+      this.selectedNewDocumentFile = file;
     }
   }
 
-  upload(documentId: number): void {
-    const file = this.selectedFiles[documentId];
-    if (!file) {
-      this.errorMessage = 'Veuillez sélectionner un fichier avant upload.';
-      return;
-    }
-    this.documentService.uploadDocument(documentId, file).subscribe({
-      next: () => this.loadDocuments(),
+  openConsultDocument(doc: DocumentModel): void {
+    this.errorMessage = '';
+    this.documentService.getDocument(doc.id).subscribe({
+      next: (d) => {
+        this.consultedDocument = d;
+        this.isConsultModalOpen = true;
+      },
       error: (err) => {
-        this.errorMessage = err?.error?.message || 'Erreur lors de l’upload';
+        this.errorMessage = err?.error?.message || 'Erreur lors du chargement du document';
       }
     });
   }
 
-  updateStatus(documentId: number, statut: DocumentStatus): void {
-    this.documentService.changeStatus(documentId, statut).subscribe({
-      next: () => this.loadDocuments(),
+  closeConsultDocument(): void {
+    this.isConsultModalOpen = false;
+    this.consultedDocument = null;
+  }
+
+  openEditDocument(doc: DocumentModel): void {
+    this.errorMessage = '';
+    this.editingDocumentId = doc.id;
+    this.editDocument = { title: doc.title, type: doc.type, author: doc.author };
+    this.isEditModalOpen = true;
+  }
+
+  closeEditDocument(): void {
+    this.isEditModalOpen = false;
+    this.editingDocumentId = null;
+    this.editDocument = { title: '', type: '', author: '' };
+  }
+
+  saveEditDocument(): void {
+    if (this.editingDocumentId == null) {
+      return;
+    }
+    if (!this.editDocument.title?.trim() || !this.editDocument.type?.trim() || !this.editDocument.author?.trim()) {
+      this.errorMessage = 'Titre, type et auteur sont obligatoires.';
+      return;
+    }
+    this.documentService.updateDocument(this.editingDocumentId, this.editDocument).subscribe({
+      next: () => {
+        this.closeEditDocument();
+        this.loadDocuments();
+      },
       error: (err) => {
-        this.errorMessage = err?.error?.message || 'Erreur de changement de statut';
+        this.errorMessage = err?.error?.message || 'Erreur lors de la modification';
       }
     });
   }
@@ -139,6 +201,15 @@ export class DocumentsComponent implements OnInit {
       next: () => this.loadDocuments(),
       error: (err) => {
         this.errorMessage = err?.error?.message || 'Erreur lors de la suppression';
+      }
+    });
+  }
+
+  downloadDocument(doc: DocumentModel): void {
+    this.documentService.downloadDocument(doc.id).subscribe({
+      next: (blob) => this.triggerDownload(blob, doc.currentFileName || `${doc.title}.bin`),
+      error: (err) => {
+        this.errorMessage = err?.error?.message || 'Erreur lors du téléchargement';
       }
     });
   }
@@ -167,6 +238,11 @@ export class DocumentsComponent implements OnInit {
     return current?.iconClass || 'type-icon-all';
   }
 
+  get selectedCreateTypeIconClass(): string {
+    const current = this.fileTypeOptions.find((option) => option.value === this.newDocument.type);
+    return current?.iconClass || 'type-icon-all';
+  }
+
   toggleFileTypeMenu(): void {
     this.isFileTypeMenuOpen = !this.isFileTypeMenuOpen;
   }
@@ -176,13 +252,30 @@ export class DocumentsComponent implements OnInit {
     this.isFileTypeMenuOpen = false;
   }
 
+  onStatusFilterChange(value: string): void {
+    this.statusSearch = (value as DocumentStatus | '') || '';
+    this.loadDocuments();
+  }
+
+  onToggleArchived(): void {
+    this.showArchived = !this.showArchived;
+    if (this.showArchived) {
+      this.showTrash = false;
+    }
+    this.loadDocuments();
+  }
+
+  onToggleTrash(): void {
+    this.showTrash = !this.showTrash;
+    if (this.showTrash) {
+      this.showArchived = false;
+    }
+    this.loadDocuments();
+  }
+
   logout(): void {
     this.authService.logout();
     this.router.navigate(['/login']);
-  }
-
-  canChangeStatus(doc: DocumentModel): boolean {
-    return doc.statut === 'EN_ATTENTE';
   }
 
   statusLabel(statut: DocumentStatus): string {
@@ -193,6 +286,8 @@ export class DocumentsComponent implements OnInit {
         return 'Validé';
       case 'REJETE':
         return 'Rejeté';
+      case 'ARCHIVE':
+        return 'Archivé';
       default:
         return statut;
     }
@@ -206,6 +301,8 @@ export class DocumentsComponent implements OnInit {
         return 'status-validated';
       case 'REJETE':
         return 'status-rejected';
+      case 'ARCHIVE':
+        return 'status-archived';
       default:
         return '';
     }
@@ -263,5 +360,23 @@ export class DocumentsComponent implements OnInit {
       default:
         return (type || 'TYPE').toUpperCase();
     }
+  }
+
+  getSelectedNewDocumentFileName(): string {
+    return this.selectedNewDocumentFile?.name || 'Aucun fichier';
+  }
+
+  private isAllowedFileType(file: File): boolean {
+    const name = file.name.toLowerCase();
+    return name.endsWith('.pdf') || name.endsWith('.docx') || name.endsWith('.png') || name.endsWith('.jpg') || name.endsWith('.jpeg') || name.endsWith('.gif') || name.endsWith('.webp');
+  }
+
+  private triggerDownload(blob: Blob, fileName: string): void {
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = fileName;
+    link.click();
+    window.URL.revokeObjectURL(url);
   }
 }

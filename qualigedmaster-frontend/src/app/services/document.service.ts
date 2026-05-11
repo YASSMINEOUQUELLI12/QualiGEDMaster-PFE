@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Observable } from 'rxjs';
 
-export type DocumentStatus = 'EN_ATTENTE' | 'VALIDE' | 'REJETE';
+export type DocumentStatus = 'EN_ATTENTE' | 'VALIDE' | 'REJETE' | 'ARCHIVE';
 
 export interface DocumentVersion {
   id: number;
@@ -20,7 +20,18 @@ export interface DocumentModel {
   statut: DocumentStatus;
   currentVersion: number;
   currentFileName: string | null;
+  validationComment?: string | null;
+  validationDate?: string | null;
+  deleted?: boolean;
   versions: DocumentVersion[];
+}
+
+export interface DocumentSearchResponse {
+  items: DocumentModel[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
 }
 
 @Injectable({
@@ -31,17 +42,44 @@ export class DocumentService {
 
   constructor(private http: HttpClient) {}
 
-  getDocuments(title?: string, type?: string): Observable<DocumentModel[]> {
+  getDocuments(filters?: {
+    title?: string;
+    type?: string;
+    author?: string;
+    status?: DocumentStatus | '';
+    fromDate?: string;
+    toDate?: string;
+    page?: number;
+    size?: number;
+    archived?: boolean;
+    deleted?: boolean;
+  }): Observable<DocumentSearchResponse> {
     const params = new URLSearchParams();
-    if (title) params.append('title', title);
-    if (type) params.append('type', type);
+    if (filters?.title) params.append('title', filters.title);
+    if (filters?.type) params.append('type', filters.type);
+    if (filters?.author) params.append('author', filters.author);
+    if (filters?.status) params.append('status', filters.status);
+    if (filters?.fromDate) params.append('fromDate', filters.fromDate);
+    if (filters?.toDate) params.append('toDate', filters.toDate);
+    if (filters?.page !== undefined) params.append('page', String(filters.page));
+    if (filters?.size !== undefined) params.append('size', String(filters.size));
+    if (filters?.archived) params.append('archived', 'true');
+    if (filters?.deleted) params.append('deleted', 'true');
     const query = params.toString();
     const url = query ? `${this.apiUrl}?${query}` : this.apiUrl;
-    return this.http.get<DocumentModel[]>(url, { headers: this.buildHeaders() });
+    return this.http.get<DocumentSearchResponse>(url, { headers: this.buildHeaders() });
   }
 
   createDocument(payload: { title: string; type: string; author: string }): Observable<DocumentModel> {
     return this.http.post<DocumentModel>(this.apiUrl, payload, { headers: this.buildHeaders() });
+  }
+
+  getDocument(id: number): Observable<DocumentModel> {
+    return this.http.get<DocumentModel>(`${this.apiUrl}/${id}`, { headers: this.buildHeaders() });
+  }
+
+  updateDocument(id: number, payload: { title: string; type: string; author: string }): Observable<DocumentModel> {
+    return this.http.put<DocumentModel>(`${this.apiUrl}/${id}`, payload, { headers: this.buildHeaders() });
   }
 
   uploadDocument(id: number, file: File): Observable<DocumentModel> {
@@ -50,12 +88,41 @@ export class DocumentService {
     return this.http.post<DocumentModel>(`${this.apiUrl}/${id}/upload`, formData, { headers: this.buildHeaders() });
   }
 
-  changeStatus(id: number, statut: DocumentStatus): Observable<DocumentModel> {
-    return this.http.patch<DocumentModel>(`${this.apiUrl}/${id}/status`, { statut }, { headers: this.buildHeaders() });
+  uploadNewDocument(file: File, payload: { title: string; type: string; author: string }): Observable<DocumentModel> {
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('title', payload.title);
+    formData.append('type', payload.type);
+    formData.append('author', payload.author);
+    return this.http.post<DocumentModel>(`${this.apiUrl}/upload`, formData, { headers: this.buildHeaders() });
+  }
+
+  changeStatus(id: number, statut: DocumentStatus, validationComment?: string): Observable<DocumentModel> {
+    return this.http.patch<DocumentModel>(`${this.apiUrl}/${id}/status`, { statut, validationComment }, { headers: this.buildHeaders() });
   }
 
   deleteDocument(id: number): Observable<void> {
     return this.http.delete<void>(`${this.apiUrl}/${id}`, { headers: this.buildHeaders() });
+  }
+
+  archiveDocument(id: number): Observable<DocumentModel> {
+    return this.http.patch<DocumentModel>(`${this.apiUrl}/${id}/archive`, {}, { headers: this.buildHeaders() });
+  }
+
+  restoreDocument(id: number): Observable<DocumentModel> {
+    return this.http.patch<DocumentModel>(`${this.apiUrl}/${id}/restore`, {}, { headers: this.buildHeaders() });
+  }
+
+  hardDeleteDocument(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.apiUrl}/${id}/hard`, { headers: this.buildHeaders() });
+  }
+
+  downloadDocument(id: number): Observable<Blob> {
+    return this.http.get(`${this.apiUrl}/${id}/download`, { headers: this.buildHeaders(), responseType: 'blob' });
+  }
+
+  downloadVersion(documentId: number, versionId: number): Observable<Blob> {
+    return this.http.get(`${this.apiUrl}/${documentId}/versions/${versionId}/download`, { headers: this.buildHeaders(), responseType: 'blob' });
   }
 
   private buildHeaders(): HttpHeaders {

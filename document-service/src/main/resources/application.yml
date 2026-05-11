@@ -20,7 +20,7 @@ server:
 
 jwt:
   # Must match auth-service `jwt.secret`
-  secret: mySecretKeyForJwtTokenGenerationThatShouldBeVeryLongAndSecure
+  secret: qualigedSecretKey2024QualiGEDMasterPlateformeProjectJWTSecretKey
 
 upload:
   directory: ./uploads

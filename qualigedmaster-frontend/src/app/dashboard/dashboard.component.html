@@ -13,7 +13,7 @@
         <span class="nav-icon">📊</span>
         <span class="nav-label">Tableau de bord</span>
       </a>
-      <a href="#" class="nav-item">
+      <a routerLink="/documents" class="nav-item">
         <span class="nav-icon">📄</span>
         <span class="nav-label">Documents</span>
       </a>
@@ -157,16 +157,16 @@
         <section class="docs-section">
           <div class="section-header">
             <h3>Documents récents</h3>
-            <a href="#" class="view-all">Voir tout</a>
+            <a routerLink="/documents" class="view-all">Voir tout</a>
           </div>
           <div class="docs-list">
-            <div class="doc-item" *ngFor="let doc of recentDocuments">
+            <div class="doc-item" *ngFor="let doc of recentDocuments" (click)="onRecentDocumentClick(doc)" style="cursor: pointer;">
               <span class="doc-file-icon">{{ getFileIcon(doc.type) }}</span>
               <div class="doc-info">
                 <span class="doc-name">{{ doc.name }}</span>
                 <span class="doc-meta">{{ doc.status }} • Ajouté il y a {{ doc.date }}</span>
               </div>
-              <button class="doc-more">⋮</button>
+              <button class="doc-more" (click)="$event.stopPropagation()">⋮</button>
             </div>
           </div>
         </section>
