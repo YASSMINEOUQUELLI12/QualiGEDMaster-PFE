@@ -64,7 +64,7 @@
             },
             "development": {
               "buildTarget": "qualigedmaster-frontend:build:development",
-              "proxyConfig": "proxy.conf.json"
+              "proxyConfig": "proxy.conf.js"
             }
           },
           "defaultConfiguration": "development"
@@ -96,5 +96,8 @@
         }
       }
     }
+  },
+  "cli": {
+    "analytics": "53a40789-4d1f-4170-b16d-0a76f7cdeafe"
   }
 }

@@ -137,6 +137,15 @@
                 </div>
                 <input id="doc-file" type="file" class="premium-file-input-hidden" (change)="onNewDocumentFileSelected($event)">
               </div>
+              <div *ngIf="showDocxConversionOffer" class="docx-convert-banner" role="region" aria-label="Conversion Word vers PDF">
+                <p class="docx-convert-text">Fichier <strong>.docx</strong> détecté. Vous pouvez le convertir en PDF via le microservice de conversion avant l’envoi.</p>
+                <div class="docx-convert-actions">
+                  <button type="button" class="btn-primary docx-convert-btn" (click)="convertSelectedDocxToPdf()" [disabled]="convertingToPdf">
+                    {{ convertingToPdf ? 'Conversion en cours…' : 'Convertir en PDF' }}
+                  </button>
+                  <button type="button" class="btn-primary search-btn-secondary docx-convert-btn" (click)="keepDocxWithoutConversion()" [disabled]="convertingToPdf">Garder le DOCX</button>
+                </div>
+              </div>
             </div>
             <button type="button" class="btn-primary create-btn-primary" (click)="createDocument()">📄 Créer le document</button>
           </div>
