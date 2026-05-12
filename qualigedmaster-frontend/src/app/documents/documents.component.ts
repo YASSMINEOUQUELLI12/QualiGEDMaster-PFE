@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { DocumentModel, DocumentService, DocumentStatus } from '../services/document.service';
 import { AuthService } from '../services/auth.service';
+import { ConversionService } from '../services/conversion.service';
 
 @Component({
   selector: 'app-documents',
@@ -53,6 +54,9 @@ export class DocumentsComponent implements OnInit {
   };
 
   selectedNewDocumentFile: File | null = null;
+  /** Proposition de conversion DOCX → PDF après sélection de fichier. */
+  showDocxConversionOffer = false;
+  convertingToPdf = false;
   loading = false;
   errorMessage = '';
 
@@ -63,6 +67,7 @@ export class DocumentsComponent implements OnInit {
 
   constructor(
     private documentService: DocumentService,
+    private conversionService: ConversionService,
     private authService: AuthService,
     private router: Router
   ) {}
@@ -126,6 +131,7 @@ export class DocumentsComponent implements OnInit {
       next: () => {
         this.newDocument = { title: '', type: '', author: '' };
         this.selectedNewDocumentFile = null;
+        this.showDocxConversionOffer = false;
         this.loadDocuments();
       },
       error: (err) => {
@@ -140,10 +146,56 @@ export class DocumentsComponent implements OnInit {
       const file = input.files[0];
       if (!this.isAllowedFileType(file)) {
         this.errorMessage = 'Formats autorisés: PDF, DOCX, images';
+        this.showDocxConversionOffer = false;
         return;
       }
+      this.errorMessage = '';
       this.selectedNewDocumentFile = file;
+      this.showDocxConversionOffer = this.isDocxFile(file);
     }
+  }
+
+  keepDocxWithoutConversion(): void {
+    this.showDocxConversionOffer = false;
+  }
+
+  convertSelectedDocxToPdf(): void {
+    const file = this.selectedNewDocumentFile;
+    if (!file || !this.isDocxFile(file)) {
+      return;
+    }
+    this.convertingToPdf = true;
+    this.errorMessage = '';
+    this.conversionService.convertDocxUploadToPdf(file).subscribe({
+      next: (blob) => {
+        const pdfName = this.suggestPdfFileName(file.name);
+        this.selectedNewDocumentFile = new File([blob], pdfName, { type: 'application/pdf' });
+        this.newDocument.type = 'PDF';
+        if (!this.newDocument.title?.trim()) {
+          this.newDocument.title = this.fileBaseNameWithoutExtension(pdfName);
+        }
+        this.showDocxConversionOffer = false;
+        this.convertingToPdf = false;
+      },
+      error: (e: Error) => {
+        this.errorMessage = e?.message || 'Erreur lors de la conversion en PDF';
+        this.convertingToPdf = false;
+      }
+    });
+  }
+
+  private isDocxFile(file: File): boolean {
+    return file.name.toLowerCase().endsWith('.docx');
+  }
+
+  private suggestPdfFileName(originalName: string): string {
+    const base = originalName.replace(/\.docx$/i, '');
+    return `${base}.pdf`;
+  }
+
+  private fileBaseNameWithoutExtension(fileName: string): string {
+    const i = fileName.lastIndexOf('.');
+    return i > 0 ? fileName.slice(0, i) : fileName;
   }
 
   openConsultDocument(doc: DocumentModel): void {

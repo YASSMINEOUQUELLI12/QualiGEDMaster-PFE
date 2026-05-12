@@ -1,17 +1,19 @@
 package com.qualiged.gateway.config;
 
 import com.qualiged.gateway.filter.JwtAuthenticationFilter;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
 import org.springframework.cloud.gateway.route.RouteLocator;
 import org.springframework.cloud.gateway.route.builder.RouteLocatorBuilder;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 @Configuration
+@RequiredArgsConstructor
+@org.springframework.boot.context.properties.EnableConfigurationProperties(GatewayUriProperties.class)
 public class GatewayConfig {
 
-    @Autowired
-    private JwtAuthenticationFilter jwtAuthenticationFilter;
+    private final JwtAuthenticationFilter jwtAuthenticationFilter;
+    private final GatewayUriProperties gatewayUri;
 
     @Bean
     public RouteLocator customRouteLocator(RouteLocatorBuilder builder) {
@@ -22,47 +24,55 @@ public class GatewayConfig {
                         .filters(f -> f
                                 .stripPrefix(1)
                                 .filter(jwtAuthenticationFilter.apply(new JwtAuthenticationFilter.Config())))
-                        .uri("http://localhost:8081"))
-                
+                        .uri(gatewayUri.getAuth()))
+
                 // Auth Service - Public routes (no JWT filter, no rewrite needed)
                 .route("auth-service", r -> r
                         .path("/api/auth/**")
-                        .filters(f -> f
-                                .stripPrefix(1))
-                        .uri("http://localhost:8081"))
-                
+                        // stripPrefix(1) removes "api" → /auth/login (avoid rewritePath "${...}" being treated as a Spring placeholder)
+                        .filters(f -> f.stripPrefix(1))
+                        .uri(gatewayUri.getAuth()))
+
                 // User Service - Protected routes (with JWT filter)
                 .route("user-service", r -> r
                         .path("/api/users/**")
                         .filters(f -> f
                                 .stripPrefix(1)
                                 .filter(jwtAuthenticationFilter.apply(new JwtAuthenticationFilter.Config())))
-                        .uri("http://localhost:8082"))
-                
+                        .uri(gatewayUri.getUser()))
+
                 // Document Service - Protected routes (with JWT filter)
                 .route("document-service", r -> r
                         .path("/api/documents/**")
                         .filters(f -> f
                                 .stripPrefix(1)
                                 .filter(jwtAuthenticationFilter.apply(new JwtAuthenticationFilter.Config())))
-                        .uri("http://localhost:8083"))
-                
+                        .uri(gatewayUri.getDocument()))
+
+                // Conversion Service - Protected (server-to-server or UI with JWT)
+                .route("conversion-service", r -> r
+                        .path("/api/conversions/**")
+                        .filters(f -> f
+                                .stripPrefix(1)
+                                .filter(jwtAuthenticationFilter.apply(new JwtAuthenticationFilter.Config())))
+                        .uri(gatewayUri.getConversion()))
+
                 // Workflow Service - Protected
                 .route("workflow-service", r -> r
                         .path("/api/workflows/**")
                         .filters(f -> f
                                 .stripPrefix(1)
                                 .filter(jwtAuthenticationFilter.apply(new JwtAuthenticationFilter.Config())))
-                        .uri("http://localhost:8084"))
-                
+                        .uri(gatewayUri.getWorkflow()))
+
                 // Notification Service - Protected
                 .route("notification-service", r -> r
                         .path("/api/notifications/**")
                         .filters(f -> f
                                 .stripPrefix(1)
                                 .filter(jwtAuthenticationFilter.apply(new JwtAuthenticationFilter.Config())))
-                        .uri("http://localhost:8085"))
-                
+                        .uri(gatewayUri.getNotification()))
+
                 .build();
     }
 }

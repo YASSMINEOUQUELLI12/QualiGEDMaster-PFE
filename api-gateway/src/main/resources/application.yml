@@ -1,14 +1,17 @@
 spring:
   application:
     name: api-gateway
+  # Complément à GatewayWebFluxCodecConfig (multipart / gros corps).
+  codec:
+    max-in-memory-size: 50MB
   cloud:
     gateway:
       globalcors:
         cors-configurations:
           '[/**]':
-            allowedOrigins:
-              - "http://localhost:4200"
-              - "http://localhost:3000"
+            allowedOriginPatterns:
+              - "http://localhost:*"
+              - "http://127.0.0.1:*"
             allowedMethods:
               - GET
               - POST
@@ -18,11 +21,28 @@ spring:
             allowedHeaders:
               - "*"
             allowCredentials: true
+            exposedHeaders:
+              - Content-Type
+              - Content-Disposition
             maxAge: 3600
+      # LibreOffice (DOCX→PDF) peut dépasser 45–60 s → sans timeout suffisant le client reçoit 504 Gateway Timeout
+      httpclient:
+        connect-timeout: 20000
+        response-timeout: 300s
       # Routes are now configured programmatically in GatewayConfig.java
 
 server:
   port: 8080
+
+# Downstream microservices (Docker: set GATEWAY_URI_* to http://<service>:<port>)
+gateway:
+  uri:
+    auth: ${GATEWAY_URI_AUTH:http://localhost:8081}
+    user: ${GATEWAY_URI_USER:http://localhost:8082}
+    document: ${GATEWAY_URI_DOCUMENT:http://localhost:8083}
+    workflow: ${GATEWAY_URI_WORKFLOW:http://localhost:8084}
+    notification: ${GATEWAY_URI_NOTIFICATION:http://localhost:8085}
+    conversion: ${GATEWAY_URI_CONVERSION:http://localhost:8086}
 
 # JWT Configuration
 jwt:

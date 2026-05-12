@@ -3,9 +3,16 @@ services:
   mysql:
     image: mysql:8.0
     environment:
-      MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
+      # Must match SPRING_DATASOURCE_PASSWORD on all services (do not use MYSQL_ALLOW_EMPTY_PASSWORD with arbitrary strings).
+      MYSQL_ROOT_PASSWORD: root
     ports:
       - "3307:3306"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot"]
+      interval: 5s
+      timeout: 5s
+      retries: 36
+      start_period: 15s
     networks:
       - qualiged-network
 
@@ -18,10 +25,10 @@ services:
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
       KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
-      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
       KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
-      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
@@ -29,49 +36,149 @@ services:
     networks:
       - qualiged-network
 
-  # Core Services
+  # Core Services (build context = monorepo root — voir chaque Dockerfile)
   api-gateway:
-    build: ./api-gateway
+    build:
+      context: .
+      dockerfile: api-gateway/Dockerfile
     ports:
       - "8080:8080"
+    environment:
+      GATEWAY_URI_AUTH: http://auth-service:8081
+      GATEWAY_URI_USER: http://user-service:8082
+      GATEWAY_URI_DOCUMENT: http://document-service:8083
+      GATEWAY_URI_WORKFLOW: http://workflow-service:8084
+      GATEWAY_URI_NOTIFICATION: http://notification-service:8085
+      GATEWAY_URI_CONVERSION: http://conversion-service:8086
+    # Wait until downstream containers are listening; avoids UnknownHost / NXDOMAIN when a peer never started.
     depends_on:
-      - auth-service
+      auth-service:
+        condition: service_healthy
+      user-service:
+        condition: service_healthy
+      document-service:
+        condition: service_healthy
+      workflow-service:
+        condition: service_healthy
+      notification-service:
+        condition: service_healthy
+      conversion-service:
+        condition: service_healthy
     networks:
       - qualiged-network
 
   auth-service:
-    build: ./auth-service
+    build:
+      context: .
+      dockerfile: auth-service/Dockerfile
     ports:
       - "8081:8081"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/auth-service-db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: root
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      USER_SERVICE_URL: http://user-service:8082
+      NOTIFICATION_SERVICE_URL: http://notification-service:8085
     depends_on:
-      - mysql
+      mysql:
+        condition: service_healthy
+      kafka:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/127.0.0.1/8081'"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 120s
     networks:
       - qualiged-network
 
   user-service:
-    build: ./user-service
+    build:
+      context: .
+      dockerfile: user-service/Dockerfile
     ports:
       - "8082:8082"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/user-service-db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      AUTH_SERVICE_URL: http://auth-service:8081
     depends_on:
-      - mysql
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/127.0.0.1/8082'"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 120s
     networks:
       - qualiged-network
 
   document-service:
-    build: ./document-service
+    build:
+      context: .
+      dockerfile: document-service/Dockerfile
     ports:
       - "8083:8083"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/qualiged_document?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: root
+    volumes:
+      - document-uploads:/app/uploads
     depends_on:
-      - mysql
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/127.0.0.1/8083'"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 120s
+    networks:
+      - qualiged-network
+
+  conversion-service:
+    build:
+      context: .
+      dockerfile: conversion-service/Dockerfile
+    ports:
+      - "8086:8086"
+    environment:
+      CONVERSION_OUTPUT_DIR: /app/output
+      LIBREOFFICE_PATH: soffice
+    volumes:
+      - conversion-output:/app/output
+      - conversion-input:/data/in:ro
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/127.0.0.1/8086'"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 120s
     networks:
       - qualiged-network
 
   workflow-service:
-    build: ./workflow-service
+    build:
+      context: .
+      dockerfile: workflow-service/Dockerfile
     ports:
       - "8084:8084"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/qualiged_workflow?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: root
     depends_on:
-      - mysql
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/127.0.0.1/8084'"]
+      interval: 10s
+      timeout: 5s
+      retries: 24
+      start_period: 180s
     networks:
       - qualiged-network
 
@@ -80,16 +187,29 @@ services:
     ports:
       - "8085:8085"
     depends_on:
-      - mysql
-      - kafka
+      mysql:
+        condition: service_healthy
+      kafka:
+        condition: service_started
     environment:
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
-      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3307/notifications_service_db?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/notifications_service_db?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC
       SPRING_DATASOURCE_USERNAME: root
       SPRING_DATASOURCE_PASSWORD: root
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/127.0.0.1/8085'"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 120s
     networks:
       - qualiged-network
 
 networks:
   qualiged-network:
     driver: bridge
+
+volumes:
+  conversion-output:
+  conversion-input:
+  document-uploads:
