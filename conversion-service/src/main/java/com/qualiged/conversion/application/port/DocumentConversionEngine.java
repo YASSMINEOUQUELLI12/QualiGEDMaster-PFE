@@ -15,9 +15,10 @@ public interface DocumentConversionEngine {
     boolean supports(String sourceExtension, String targetFormat);
 
     /**
-     * Converts {@code sourceFile} and writes result into {@code jobOutputDirectory}.
+     * Converts {@code sourceFile} to {@code targetFormat} and writes result into {@code jobOutputDirectory}.
      *
+     * @param targetFormat normalized upper-case format (e.g. {@code PDF}, {@code DOCX}, {@code XLSX})
      * @return absolute path to the produced file
      */
-    Path convert(Path sourceFile, Path jobOutputDirectory) throws IOException, InterruptedException;
+    Path convert(Path sourceFile, Path jobOutputDirectory, String targetFormat) throws IOException, InterruptedException;
 }

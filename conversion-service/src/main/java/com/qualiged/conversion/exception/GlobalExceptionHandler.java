@@ -44,7 +44,9 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ConversionEngineException.class)
     public ResponseEntity<ConvertDocumentResponse> handleEngine(ConversionEngineException ex) {
         log.error("Conversion engine error", ex);
-        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+        // 422: conversion was attempted but could not complete (LibreOffice, I/O, timeout).
+        // Avoid 503 — that implies the HTTP service itself is down and confuses monitoring and the UI.
+        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY)
                 .body(ConvertDocumentResponse.failure(ex.getMessage(), "ENGINE_ERROR"));
     }
 

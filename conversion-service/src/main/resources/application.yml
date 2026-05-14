@@ -28,6 +28,7 @@ logging:
 conversion:
   output-directory: ${CONVERSION_OUTPUT_DIR:./conversion-output}
   libreoffice-path: ${LIBREOFFICE_PATH:soffice}
-  process-timeout-seconds: ${CONVERSION_TIMEOUT_SECONDS:120}
+  ocr-service-base-url: ${OCR_SERVICE_URL:http://localhost:8087}
+  process-timeout-seconds: ${CONVERSION_TIMEOUT_SECONDS:600}
   # Example production: [ "/mnt/ged/incoming", "/var/ged/staging" ]
   allowed-source-roots: []

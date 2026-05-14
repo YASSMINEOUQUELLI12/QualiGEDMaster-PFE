@@ -43,28 +43,29 @@ public class ConversionController {
     }
 
     /**
-     * Upload a DOCX from the GED UI and receive the converted PDF (binary).
+     * Upload a file from GED and receive converted file as binary attachment.
      */
     @PostMapping(value = "/convert-upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<byte[]> convertUpload(@RequestParam("file") MultipartFile file) {
-        log.info("convert-upload: name={}, size={}, contentType={}",
-                file.getOriginalFilename(), file.getSize(), file.getContentType());
-        byte[] pdf = conversionApplicationService.convertUploadedDocxToPdf(file);
-        String downloadName = suggestPdfDownloadName(file.getOriginalFilename());
+    public ResponseEntity<byte[]> convertUpload(
+            @RequestParam("file") MultipartFile file,
+            @RequestParam(value = "targetFormat", defaultValue = "PDF") String targetFormat
+    ) {
+        log.info("convert-upload: name={}, size={}, contentType={}, target={}",
+                file.getOriginalFilename(), file.getSize(), file.getContentType(), targetFormat);
+        var result = conversionApplicationService.convertUploadedFile(file, targetFormat);
         return ResponseEntity.ok()
-                .contentType(MediaType.APPLICATION_PDF)
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + downloadName + "\"")
-                .body(pdf);
+                .contentType(mediaTypeFor(result.outputExtension()))
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + result.outputFileName() + "\"")
+                .body(result.bytes());
     }
 
-    private static String suggestPdfDownloadName(String original) {
-        if (original == null || original.isBlank()) {
-            return "document.pdf";
-        }
-        String base = original.replaceAll("(?i)\\.docx$", "");
-        if (!base.toLowerCase().endsWith(".pdf")) {
-            return base + ".pdf";
-        }
-        return base;
+    private static MediaType mediaTypeFor(String extension) {
+        return switch ((extension == null ? "" : extension).toLowerCase()) {
+            case "pdf" -> MediaType.APPLICATION_PDF;
+            case "doc" -> MediaType.parseMediaType("application/msword");
+            case "docx" -> MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+            case "xlsx" -> MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+            default -> MediaType.APPLICATION_OCTET_STREAM;
+        };
     }
 }

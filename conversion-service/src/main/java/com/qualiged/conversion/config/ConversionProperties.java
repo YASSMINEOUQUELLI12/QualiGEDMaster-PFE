@@ -28,6 +28,11 @@ public class ConversionProperties {
     private String libreofficePath = "soffice";
 
     /**
+     * Base URL du microservice OCR (image→DOCX via Tesseract), ex. {@code http://ocr-service:8087}.
+     */
+    private String ocrServiceBaseUrl = "http://localhost:8087";
+
+    /**
      * Max wait for a single conversion subprocess.
      */
     private int processTimeoutSeconds = 120;
