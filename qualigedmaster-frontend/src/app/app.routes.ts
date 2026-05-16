@@ -11,6 +11,18 @@ import { UserFormComponent } from './users/user-form/user-form.component';
 import { UserProfileComponent } from './users/user-profile/user-profile.component';
 import { AdminApprovalComponent } from './admin-approval/admin-approval.component';
 
+// Content Types
+import { ContentTypeListComponent } from './metadata/content-types/content-type-list/content-type-list.component';
+import { ContentTypeFormComponent } from './metadata/content-types/content-type-form/content-type-form.component';
+import { ContentTypeDetailComponent } from './metadata/content-types/content-type-detail/content-type-detail.component';
+
+// Metadata Fields
+import { FieldListComponent } from './metadata/fields/field-list/field-list.component';
+import { FieldFormComponent } from './metadata/fields/field-form/field-form.component';
+
+// Dynamic Forms
+import { DynamicFormsComponent } from './metadata/forms/dynamic-forms/dynamic-forms.component';
+
 export const routes: Routes = [
   { path: '', redirectTo: '/welcome', pathMatch: 'full' },
   { path: 'welcome', component: WelcomeComponent },
@@ -23,6 +35,12 @@ export const routes: Routes = [
 
   // Admin Routes
   { path: 'admin/approvals', component: AdminApprovalComponent, canActivate: [authGuardFn, AdminGuard] },
+  {
+    path: 'admin/models-manager',
+    canActivate: [authGuardFn, AdminGuard],
+    loadChildren: () =>
+      import('./admin/models-manager/models-manager.routes').then((m) => m.modelsManagerRoutes)
+  },
 
   // User Management Routes
   { path: 'users', component: UserListComponent, canActivate: [authGuardFn, AdminGuard] },
@@ -30,5 +48,27 @@ export const routes: Routes = [
   { path: 'users/edit/:id', component: UserFormComponent, canActivate: [authGuardFn, AdminGuard] },
 
   // Profile
-  { path: 'profile', component: UserProfileComponent, canActivate: [authGuardFn] }
+  { path: 'profile', component: UserProfileComponent, canActivate: [authGuardFn] },
+
+  // Metadata Management (Admin only)
+  { 
+    path: 'metadata', 
+    canActivate: [authGuardFn, AdminGuard],
+    children: [
+      // Content Types
+      { path: '', redirectTo: 'content-types', pathMatch: 'full' },
+      { path: 'content-types', component: ContentTypeListComponent },
+      { path: 'content-types/new', component: ContentTypeFormComponent },
+      { path: 'content-types/edit/:id', component: ContentTypeFormComponent },
+      { path: 'content-types/:id', component: ContentTypeDetailComponent },
+      
+      // Metadata Fields
+      { path: 'fields', component: FieldListComponent },
+      { path: 'fields/new', component: FieldFormComponent },
+      { path: 'fields/edit/:id', component: FieldFormComponent },
+      
+      // Dynamic Forms
+      { path: 'forms', component: DynamicFormsComponent }
+    ]
+  }
 ];

@@ -1,0 +1,28 @@
+<div class="mm-page-head">
+  <div>
+    <h1 class="mm-page-title">Form designer (<code>json_config</code>)</h1>
+    <p class="mm-page-help">Stockage backend + rendu agrégé (héritage, aspects obligatoires) via <code>GET …/dynamic-form</code>.</p>
+  </div>
+  <p-button
+    label="Détails type"
+    variant="outlined"
+    icon="pi pi-external-link"
+    [routerLink]="typeId !== null ? ['/admin/models-manager/type-details', typeId] : ['/admin/models-manager/type-list']"
+  />
+</div>
+
+<p class="mm-muted">typeId = {{ typeId }}</p>
+
+<div class="mm-banner err" *ngIf="error">{{ error }}</div>
+
+<textarea class="mm-json-editor" pTextarea fluid [(ngModel)]="jsonText"></textarea>
+
+<div class="mm-toolbar">
+  <p-button
+    label="Enregistrer"
+    icon="pi pi-save"
+    [disabled]="!typeId || saving"
+    [loading]="saving"
+    (onClick)="save()"
+  />
+</div>

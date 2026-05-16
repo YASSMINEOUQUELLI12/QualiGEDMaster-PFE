@@ -1,0 +1,183 @@
+<div class="content-type-form-container">
+  <!-- Header -->
+  <div class="page-header">
+    <button class="btn-back" (click)="cancel()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <polyline points="15 18 9 12 15 6"></polyline>
+      </svg>
+      Retour
+    </button>
+    <h1>{{ isEditMode ? 'Modifier le Type de Contenu' : 'Nouveau Type de Contenu' }}</h1>
+  </div>
+
+  <!-- Loading -->
+  <div class="loading-overlay" *ngIf="loading">
+    <div class="spinner"></div>
+    <p>Chargement...</p>
+  </div>
+
+  <!-- Form -->
+  <form *ngIf="!loading" (ngSubmit)="save()" class="form">
+    <!-- Alerts -->
+    <div class="alert alert-error" *ngIf="error">
+      {{ error }}
+      <button class="alert-close" (click)="error = ''">&times;</button>
+    </div>
+    <div class="alert alert-success" *ngIf="successMessage">
+      {{ successMessage }}
+    </div>
+
+    <div class="form-grid">
+      <!-- Left Column - Main Info -->
+      <div class="form-section">
+        <h3>Informations générales</h3>
+        
+        <div class="form-group">
+          <label for="technicalName">Nom technique *</label>
+          <input 
+            type="text" 
+            id="technicalName" 
+            [(ngModel)]="form.technicalName"
+            name="technicalName"
+            placeholder="ex. facture, invoice_document"
+            class="form-control">
+          <small class="form-help">
+            Identifiant unique (lettres minuscules, chiffres, underscore). Vous pouvez le modifier aussi en édition s’il reste unique en base.
+          </small>
+        </div>
+
+        <div class="form-group">
+          <label for="displayName">Nom d'Affichage *</label>
+          <input 
+            type="text" 
+            id="displayName" 
+            [(ngModel)]="form.displayName"
+            name="displayName"
+            placeholder="e.g., Document de Facture"
+            class="form-control">
+        </div>
+
+        <div class="form-group">
+          <label for="description">Description</label>
+          <textarea 
+            id="description" 
+            [(ngModel)]="form.description"
+            name="description"
+            rows="3"
+            placeholder="Décrivez ce type de contenu..."
+            class="form-control"></textarea>
+        </div>
+
+        <div class="form-group">
+          <label for="displayOrder">Ordre d'affichage</label>
+          <input 
+            type="number" 
+            id="displayOrder" 
+            [(ngModel)]="form.displayOrder"
+            name="displayOrder"
+            min="0"
+            class="form-control">
+        </div>
+
+        <div class="form-group" *ngIf="!isEditMode">
+          <label for="modelTechnicalName">Nom technique du modèle *</label>
+          <input
+            type="text"
+            id="modelTechnicalName"
+            name="modelTechnicalName"
+            class="form-control"
+            [(ngModel)]="form.modelTechnicalName"
+            [attr.list]="models.length ? 'metadata-models-datalist' : null"
+            placeholder="Choisir dans la liste ou saisir le nom technique exact"
+            autocomplete="off"
+            spellcheck="false">
+          <datalist id="metadata-models-datalist" *ngIf="models.length">
+            <option *ngFor="let m of models" [value]="m.technicalName">
+              {{ m.namespace }} — {{ m.technicalName }}
+            </option>
+          </datalist>
+          <small class="form-help">
+            Doit correspondre à un modèle existant (<code>technical_name</code> en base). Suggestion depuis la liste ou saisie libre.
+          </small>
+          <small class="form-help" *ngIf="models.length === 0 && !loading">
+            Aucun modèle listé : saisissez le nom technique si le modèle existe déjà, ou créez-en un via <code>POST /api/v1/models</code>.
+          </small>
+        </div>
+
+        <div class="form-group" *ngIf="isEditMode">
+          <label for="modelTechnicalNameReadonly">Modèle de métadonnées</label>
+          <input
+            type="text"
+            id="modelTechnicalNameReadonly"
+            class="form-control"
+            [value]="form.modelTechnicalName || '—'"
+            disabled
+            readonly>
+          <small class="form-help">Le modèle associé n’est pas modifiable depuis cet écran.</small>
+        </div>
+      </div>
+
+      <!-- Right Column - Appearance -->
+      <div class="form-section">
+        <h3>Apparence</h3>
+
+        <div class="form-group">
+          <label>Icône</label>
+          <div class="icon-picker">
+            <button 
+              *ngFor="let icon of availableIcons"
+              type="button"
+              class="icon-option"
+              [class.selected]="form.icon === icon.value"
+              (click)="onIconChange(icon.value)"
+              [title]="icon.label">
+              <span class="icon-preview" [style.background-color]="form.color">
+                {{ icon.value.charAt(0).toUpperCase() }}
+              </span>
+              <span class="icon-label">{{ icon.value }}</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Couleur</label>
+          <div class="color-picker">
+            <button 
+              *ngFor="let color of availableColors"
+              type="button"
+              class="color-option"
+              [class.selected]="form.color === color.value"
+              [style.background-color]="color.value"
+              (click)="onColorChange(color.value)"
+              [title]="color.label">
+            </button>
+          </div>
+        </div>
+
+        <div class="preview-box">
+          <h4>Aperçu</h4>
+          <div class="preview-item" [style.border-left-color]="form.color">
+            <span class="preview-icon" [style.background-color]="form.color">
+              {{ form.icon ? form.icon.charAt(0).toUpperCase() : 'F' }}
+            </span>
+            <div class="preview-content">
+              <span class="preview-name">{{ form.displayName || 'Nom du Type' }}</span>
+              <span class="preview-technical">{{ form.technicalName || 'technical_name' }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Actions -->
+    <div class="form-actions">
+      <button type="button" class="btn btn-secondary" (click)="cancel()">
+        Annuler
+      </button>
+      <button type="submit" class="btn btn-primary" [disabled]="saving || (!isEditMode && !form.modelTechnicalName?.trim())">
+        <span *ngIf="saving" class="spinner-small"></span>
+        {{ saving ? 'Enregistrement...' : (isEditMode ? 'Mettre à jour' : 'Créer') }}
+      </button>
+    </div>
+  </form>
+</div>

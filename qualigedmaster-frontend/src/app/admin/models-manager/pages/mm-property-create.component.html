@@ -1,0 +1,95 @@
+<div class="mm-page-head">
+  <div>
+    <h1 class="mm-page-title">Nouvelle propriété</h1>
+    <p class="mm-page-help">Le <code>dataType</code> est opaque pour le catalogue (pas de classes Java métiers).</p>
+  </div>
+  <p-button label="Liste" icon="pi pi-list" variant="outlined" routerLink="/admin/models-manager/property-list" />
+</div>
+
+<div class="mm-banner err" *ngIf="error">{{ error }}</div>
+
+<form [formGroup]="form" class="mm-form-stack" (ngSubmit)="submit()">
+  <div class="mm-form-grid-three">
+    <div class="mm-field-col">
+      <label>ownerType</label>
+      <p-select
+        formControlName="ownerType"
+        [options]="ownerChoices"
+        inputId="ownerTypeSel"
+        [fluid]="true"
+        placeholder="Type propriétaire"
+      />
+    </div>
+    <div class="mm-field-col">
+      <label for="prop-owner-id">ownerId *</label>
+      <p-inputNumber
+        inputId="prop-owner-id"
+        formControlName="ownerId"
+        [allowEmpty]="true"
+        [useGrouping]="false"
+        [format]="false"
+        [showButtons]="true"
+        buttonLayout="horizontal"
+        [fluid]="true"
+      />
+    </div>
+    <div class="mm-field-col">
+      <label for="prop-display-order">displayOrder</label>
+      <p-inputNumber
+        inputId="prop-display-order"
+        formControlName="displayOrder"
+        [useGrouping]="false"
+        [format]="false"
+        [showButtons]="true"
+        buttonLayout="horizontal"
+        [fluid]="true"
+        [min]="0"
+      />
+    </div>
+  </div>
+  <div class="mm-form-grid-three">
+    <div class="mm-field-col">
+      <label>Nom *</label>
+      <input pInputText fluid formControlName="name" />
+    </div>
+    <div class="mm-field-col">
+      <label>Code *</label>
+      <input pInputText fluid class="mono" formControlName="code" />
+    </div>
+    <div class="mm-field-col">
+      <label>dataType *</label>
+      <input pInputText fluid formControlName="dataType" />
+    </div>
+  </div>
+  <div class="mm-field-row mm-field-row-checks">
+    <span class="mm-check-pair">
+      <p-checkbox formControlName="required" inputId="rq" [binary]="true" />
+      <label for="rq">required</label>
+    </span>
+    <span class="mm-check-pair">
+      <p-checkbox formControlName="searchable" inputId="sq" [binary]="true" />
+      <label for="sq">searchable</label>
+    </span>
+    <span class="mm-check-pair">
+      <p-checkbox formControlName="indexed" inputId="ix" [binary]="true" />
+      <label for="ix">indexed</label>
+    </span>
+    <span class="mm-check-pair">
+      <p-checkbox formControlName="multiple" inputId="mul" [binary]="true" />
+      <label for="mul">multiple</label>
+    </span>
+    <span class="mm-check-pair">
+      <p-checkbox formControlName="uniqueField" inputId="uq" [binary]="true" />
+      <label for="uq">unique</label>
+    </span>
+  </div>
+  <div class="mm-field-col">
+    <label>defaultValue</label>
+    <input pInputText fluid formControlName="defaultValue" />
+  </div>
+  <div class="mm-field-col">
+    <label>uiHint</label>
+    <input pInputText fluid formControlName="uiHint" />
+  </div>
+  <p-button type="submit" label="Créer" icon="pi pi-plus" [disabled]="saving" [loading]="saving" />
+</form>

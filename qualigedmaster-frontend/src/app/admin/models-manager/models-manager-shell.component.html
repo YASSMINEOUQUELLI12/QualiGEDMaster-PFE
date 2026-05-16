@@ -1,0 +1,27 @@
+<div class="mm-layout">
+  <aside class="mm-sidebar">
+    <div class="mm-brand">
+      <span class="mm-brand-icon" aria-hidden="true">▦</span>
+      <div>
+        <strong>Models Manager</strong>
+        <div class="mm-sub">QualiGEDMaster · ECM dynamique</div>
+      </div>
+    </div>
+    <p-button
+      label="← Legacy content types"
+      variant="text"
+      styleClass="mm-back-link"
+      routerLink="/metadata/content-types"
+    />
+    <nav class="mm-nav" *ngFor="let section of navSections">
+      <div class="mm-nav-title">{{ section.title }}</div>
+      <a *ngFor="let link of section.links" [routerLink]="link.path" routerLinkActive="active" class="mm-nav-link">{{
+        link.label
+      }}</a>
+    </nav>
+  </aside>
+
+  <section class="mm-main">
+    <router-outlet></router-outlet>
+  </section>
+</div>

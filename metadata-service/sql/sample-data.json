@@ -1,0 +1,46 @@
+{
+  "models": [
+    {
+      "technicalName": "qgm:core",
+      "namespace": "qgm",
+      "description": "Core metadata model for QualiGEDMaster",
+      "version": "1.0",
+      "status": "ACTIVE",
+      "contentTypes": ["qgm:contrat", "qgm:facture", "qgm:purchaseOrder", "qgm:procedure"],
+      "aspects": ["qgm:versionable", "qgm:auditable"]
+    }
+  ],
+  "contentTypes": [
+    {
+      "technicalName": "qgm:contrat",
+      "displayName": "Contrat",
+      "modelTechnicalName": "qgm:core",
+      "icon": "contract-icon",
+      "color": "#2196F3",
+      "fields": [
+        {"fieldName": "numeroContrat", "label": "Numéro de contrat", "dataType": "TEXT", "required": true},
+        {"fieldName": "typeContrat", "label": "Type de contrat", "dataType": "SELECT", "options": [{"value": "Fournisseur", "label": "Fournisseur"}, {"value": "Client", "label": "Client"}]},
+        {"fieldName": "client", "label": "Client", "dataType": "TEXT"},
+        {"fieldName": "dateDebut", "label": "Date de début", "dataType": "DATE"},
+        {"fieldName": "dateFin", "label": "Date de fin", "dataType": "DATE"},
+        {"fieldName": "montant", "label": "Montant", "dataType": "NUMBER"},
+        {"fieldName": "devise", "label": "Devise", "dataType": "SELECT", "options": [{"value": "EUR", "label": "Euro"}, {"value": "USD", "label": "Dollar"}]},
+        {"fieldName": "statut", "label": "Statut", "dataType": "SELECT", "options": [{"value": "BROUILLON", "label": "Brouillon"}, {"value": "ACTIF", "label": "Actif"}, {"value": "EXPIRE", "label": "Expiré"}]}
+      ]
+    }
+  ],
+  "aspects": [
+    {
+      "technicalName": "qgm:versionable",
+      "displayName": "Versionnable",
+      "modelTechnicalName": "qgm:core",
+      "description": "Adds versioning capabilities to documents"
+    },
+    {
+      "technicalName": "qgm:auditable",
+      "displayName": "Auditable",
+      "modelTechnicalName": "qgm:core",
+      "description": "Adds audit trail to documents"
+    }
+  ]
+}

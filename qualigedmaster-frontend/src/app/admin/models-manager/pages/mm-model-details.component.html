@@ -1,0 +1,71 @@
+<div class="mm-page-head">
+  <div>
+    <h1 class="mm-page-title">Modèle {{ row?.code || '…' }}</h1>
+    <p class="mm-page-help">Activation, export JSON, snapshots historiques.</p>
+  </div>
+  <p-button label="Liste" icon="pi pi-list" variant="outlined" routerLink="/admin/models-manager/models-list" />
+</div>
+
+<div class="mm-banner err" *ngIf="error">{{ error }}</div>
+<p class="mm-muted" *ngIf="loading">Chargement…</p>
+
+<section *ngIf="row">
+  <h2>Résumé</h2>
+  <p>
+    <strong>{{ row.name }}</strong> —
+    <span class="mono">{{ row.namespace }}</span>
+  </p>
+  <p class="mm-muted">Statut : {{ row.status }} · Actif : {{ row.active ? 'oui' : 'non' }} · {{ row.createdAt | date : 'medium' }}</p>
+  <p>{{ row.description }}</p>
+  <p-button
+    label="Voir les types"
+    variant="outlined"
+    icon="pi pi-folder"
+    [routerLink]="['/admin/models-manager/type-list']"
+    [queryParams]="{ modelId: row.id }"
+  />
+
+  <h2 style="margin-top: 1.25rem">Versions exportées</h2>
+  <div class="mm-table-wrap">
+    <p-table [value]="versions" styleClass="p-datatable-striped p-datatable-sm" [tableStyle]="{ width: '100%' }">
+      <ng-template pTemplate="header">
+        <tr>
+          <th>Version</th>
+          <th>Créée</th>
+        </tr>
+      </ng-template>
+      <ng-template pTemplate="body" let-v>
+        <tr>
+          <td class="mono">{{ v.version }}</td>
+          <td>{{ v.createdAt | date : 'medium' }}</td>
+        </tr>
+      </ng-template>
+      <ng-template pTemplate="emptymessage">
+        <tr>
+          <td colspan="2" class="mm-muted">Aucun snapshot.</td>
+        </tr>
+      </ng-template>
+    </p-table>
+  </div>
+
+  <h2 style="margin-top: 1.25rem">Publication</h2>
+  <div class="mm-toolbar">
+    <p-select
+      inputId="model-status"
+      [ngModel]="row.status"
+      (ngModelChange)="patchStatus($event)"
+      [options]="statusChoices"
+      styleClass="mm-select-toolbar"
+      placeholder="Statut"
+    />
+    <p-button [label]="row.active ? 'Désactiver' : 'Activer'" icon="pi pi-power-off" (onClick)="activate(!row.active)" />
+  </div>
+
+  <h2 style="margin-top: 1.25rem">Export JSON</h2>
+  <div class="mm-toolbar">
+    <p-button label="Télécharger" icon="pi pi-download" (onClick)="exportJson()" />
+    <p-button label="Prévisualiser" icon="pi pi-eye" variant="outlined" (onClick)="previewExport()" />
+    <p-button label="Supprimer" icon="pi pi-trash" severity="danger" variant="outlined" (onClick)="confirmDelete()" />
+  </div>
+  <pre class="mm-code-preview" *ngIf="exportDraft">{{ exportDraft | slice : 0 : 8000 }}<span *ngIf="exportDraft.length > 8000">\n…</span></pre>
+</section>

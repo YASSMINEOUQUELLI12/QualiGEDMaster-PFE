@@ -62,7 +62,22 @@ public class GatewayConfig {
                                 .stripPrefix(1)
                                 .filter(jwtAuthenticationFilter.apply(new JwtAuthenticationFilter.Config())))
                         .uri("http://localhost:8085"))
-                
+
+                // Metadata Service (REST v1) — path must stay /api/v1/** for downstream controllers
+                .route("metadata-service-v1", r -> r
+                        .path("/api/v1/**")
+                        .filters(f -> f
+                                .filter(jwtAuthenticationFilter.apply(new JwtAuthenticationFilter.Config())))
+                        .uri("http://localhost:8088"))
+
+                // Metadata Service - Protected
+                .route("metadata-service", r -> r
+                        .path("/api/metadata/**")
+                        .filters(f -> f
+                                .stripPrefix(1)
+                                .filter(jwtAuthenticationFilter.apply(new JwtAuthenticationFilter.Config())))
+                        .uri("http://localhost:8088"))
+
                 .build();
     }
 }

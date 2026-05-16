@@ -1,0 +1,181 @@
+<div class="content-type-list-container">
+  <!-- Header -->
+  <div class="page-header">
+    <div class="header-title">
+      <h1>Content Types</h1>
+      <p class="subtitle">Gérez les types de contenu de vos documents</p>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-secondary" routerLink="/admin/models-manager/models-list">Models Manager</a>
+      <button class="btn btn-primary" (click)="goToCreate()">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <line x1="12" y1="5" x2="12" y2="19"></line>
+        <line x1="5" y1="12" x2="19" y2="12"></line>
+      </svg>
+      Nouveau Type de Contenu
+    </button>
+    </div>
+  </div>
+
+  <!-- Alerts -->
+  <div class="alert alert-error" *ngIf="error">
+    {{ error }}
+    <button class="alert-close" (click)="error = ''">&times;</button>
+  </div>
+  <div class="alert alert-success" *ngIf="successMessage">
+    {{ successMessage }}
+    <button class="alert-close" (click)="successMessage = ''">&times;</button>
+  </div>
+
+  <!-- Search & Filters -->
+  <div class="filters-section">
+    <div class="search-box">
+      <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="11" cy="11" r="8"></circle>
+        <path d="m21 21-4.35-4.35"></path>
+      </svg>
+      <input 
+        type="text" 
+        [(ngModel)]="searchTerm"
+        (ngModelChange)="search()"
+        placeholder="Rechercher un type de contenu..."
+        class="search-input">
+    </div>
+    <button class="btn btn-secondary" (click)="loadContentTypes()">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M23 4v6h-6"></path>
+        <path d="M1 20v-6h6"></path>
+        <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+      </svg>
+      Actualiser
+    </button>
+  </div>
+
+  <!-- Loading -->
+  <div class="loading-overlay" *ngIf="loading">
+    <div class="spinner"></div>
+    <p>Chargement...</p>
+  </div>
+
+  <!-- Content Types Table -->
+  <div class="table-container" *ngIf="!loading">
+    <table class="data-table" *ngIf="filteredContentTypes.length > 0">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Nom Technique</th>
+          <th>Nom d'Affichage</th>
+          <th>Description</th>
+          <th>Statut</th>
+          <th>Modèle</th>
+          <th>Champs</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let ct of filteredContentTypes" class="table-row">
+          <td class="cell-id">{{ ct.id }}</td>
+          <td class="cell-name">
+            <span class="type-badge" [style.background-color]="ct.color || '#007bff'">
+              {{ ct.icon || 'file' }}
+            </span>
+            {{ ct.technicalName }}
+          </td>
+          <td>{{ ct.displayName }}</td>
+          <td class="cell-description">{{ ct.description || '-' }}</td>
+          <td>
+            <span class="status-badge" [ngClass]="getStatusClass(ct.status)">
+              {{ ct.status }}
+            </span>
+          </td>
+          <td>{{ ct.modelTechnicalName || '-' }}</td>
+          <td class="cell-count">{{ ct.fields?.length || 0 }}</td>
+          <td class="cell-actions">
+            <button class="btn-action btn-view" (click)="goToDetail(ct.id)" title="Voir">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+              </svg>
+            </button>
+            <button class="btn-action btn-edit" (click)="goToEdit(ct.id)" title="Modifier">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+              </svg>
+            </button>
+            <button class="btn-action btn-delete" (click)="confirmDelete(ct.id)" title="Supprimer">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="3 6 5 6 21 6"></polyline>
+                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+              </svg>
+            </button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+
+    <!-- Empty State -->
+    <div class="empty-state" *ngIf="filteredContentTypes.length === 0">
+      <svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+        <polyline points="14 2 14 8 20 8"></polyline>
+        <line x1="12" y1="18" x2="12" y2="12"></line>
+        <line x1="9" y1="15" x2="15" y2="15"></line>
+      </svg>
+      <h3>Aucun type de contenu trouvé</h3>
+      <p *ngIf="searchTerm">Aucun résultat pour "{{ searchTerm }}"</p>
+      <p *ngIf="!searchTerm">Commencez par créer votre premier type de contenu</p>
+      <button class="btn btn-primary" (click)="goToCreate()">Créer un Type de Contenu</button>
+    </div>
+  </div>
+
+  <!-- Pagination -->
+  <div class="pagination" *ngIf="totalPages > 1">
+    <button class="page-btn" [disabled]="currentPage === 0" (click)="goToPage(0)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <polyline points="11 17 6 12 11 7"></polyline>
+        <polyline points="18 17 13 12 18 7"></polyline>
+      </svg>
+    </button>
+    <button class="page-btn" [disabled]="currentPage === 0" (click)="goToPage(currentPage - 1)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <polyline points="15 18 9 12 15 6"></polyline>
+      </svg>
+    </button>
+    
+    <span class="page-info">
+      Page {{ currentPage + 1 }} sur {{ totalPages }}
+      <span class="total-elements">({{ totalElements }} éléments)</span>
+    </span>
+    
+    <button class="page-btn" [disabled]="currentPage >= totalPages - 1" (click)="goToPage(currentPage + 1)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <polyline points="9 18 15 12 9 6"></polyline>
+      </svg>
+    </button>
+    <button class="page-btn" [disabled]="currentPage >= totalPages - 1" (click)="goToPage(totalPages - 1)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <polyline points="13 17 18 12 13 7"></polyline>
+        <polyline points="6 17 11 12 6 7"></polyline>
+      </svg>
+    </button>
+  </div>
+
+  <!-- Delete Confirmation Modal -->
+  <div class="modal-overlay" *ngIf="deleteId" (click)="cancelDelete()">
+    <div class="modal" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h3>Confirmer la suppression</h3>
+        <button class="modal-close" (click)="cancelDelete()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p>Êtes-vous sûr de vouloir supprimer ce type de contenu ?</p>
+        <p class="warning-text">Cette action est irréversible et supprimera également tous les champs associés.</p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" (click)="cancelDelete()">Annuler</button>
+        <button class="btn btn-danger" (click)="deleteContentType()">Supprimer</button>
+      </div>
+    </div>
+  </div>
+</div>

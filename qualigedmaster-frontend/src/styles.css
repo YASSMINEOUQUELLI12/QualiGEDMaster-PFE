@@ -108,3 +108,225 @@ html, body {
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(184, 134, 11, 0.7);
 }
+
+/* Models Manager (admin) utile pour les enfants du router-outlet */
+.mm-page-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+.mm-page-title {
+  margin: 0;
+  font-size: 1.35rem;
+}
+.mm-page-help {
+  margin: 0.25rem 0 0;
+  color: #64748b;
+  font-size: 0.875rem;
+  max-width: 52rem;
+}
+.mm-banner.err {
+  margin-bottom: 0.75rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: 6px;
+  background: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+}
+.mm-banner.ok {
+  margin-bottom: 0.75rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: 6px;
+  background: #ecfdf5;
+  color: #047857;
+  border: 1px solid #a7f3d0;
+}
+.mm-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin-bottom: 0.75rem;
+}
+.mm-muted {
+  color: #64748b;
+  font-size: 0.85rem;
+}
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+.mm-form-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  max-width: 920px;
+}
+.mm-form-grid-three {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 0.85rem;
+}
+.mm-field-col label {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #475569;
+  margin-bottom: 0.35rem;
+}
+.mm-field-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.mm-field-row .inline {
+  margin: 0;
+  font-weight: 500;
+}
+
+.mm-field-row-checks {
+  flex-wrap: wrap;
+  gap: 0.65rem 1.25rem;
+}
+
+.mm-check-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.mm-check-pair label {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.mm-select-toolbar,
+.mm-select-type-list {
+  min-width: 12rem;
+}
+
+.mm-select-type-list {
+  min-width: 15rem;
+}
+
+.mm-input-number-sm {
+  width: 8.125rem;
+}
+
+.mm-input-number-md {
+  width: 8.75rem;
+}
+
+/* Boutons et tables (sans PrimeNG — Angular 20) */
+.mm-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.45rem 0.95rem;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  font-size: 0.875rem;
+  cursor: pointer;
+  text-decoration: none;
+  color: inherit;
+  background: #e2e8f0;
+  color: #1e293b;
+}
+.mm-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.mm-btn-primary {
+  background: #2563eb;
+  color: #fff;
+  border-color: #2563eb;
+}
+.mm-btn-ghost {
+  background: transparent;
+  border-color: transparent;
+}
+.mm-btn-outline {
+  background: #fff;
+  border-color: #cbd5e1;
+}
+.mm-btn-danger {
+  background: #dc2626;
+  color: #fff;
+  border-color: #dc2626;
+}
+.mm-btn-sm {
+  padding: 0.25rem 0.55rem;
+  font-size: 0.8125rem;
+}
+.mm-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  background: rgba(255, 255, 255, 0.85);
+}
+.mm-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+.mm-table th,
+.mm-table td {
+  padding: 0.65rem 0.85rem;
+  text-align: left;
+  border-bottom: 1px solid #f1f5f9;
+}
+.mm-table thead th {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #64748b;
+  background: #f8fafc;
+}
+.mm-table tbody tr:nth-child(even) {
+  background: #fafbfc;
+}
+.mm-input {
+  width: 100%;
+  padding: 0.45rem 0.55rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  font-size: 0.875rem;
+}
+
+.mm-code-preview {
+  background: #0f172a;
+  color: #e2e8f0;
+  padding: 0.85rem;
+  border-radius: 8px;
+  font-size: 0.78rem;
+  overflow: auto;
+  max-height: 360px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.mm-field-grow {
+  flex: 1;
+  display: block;
+  min-width: 120px;
+}
+
+.mm-toolbar .mm-field-grow input,
+.mm-toolbar .mm-field-grow textarea {
+  width: 100%;
+}
+
+.mm-toolbar .mm-field-grow .p-inputtext {
+  width: 100%;
+}
+
+textarea.mm-json-editor {
+  width: 100%;
+  min-height: 360px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+}
