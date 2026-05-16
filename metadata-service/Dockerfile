@@ -1,29 +1,14 @@
-# Build stage
+# Build from repository root (see docker-compose)
 FROM maven:3.9-eclipse-temurin-17 AS build
+WORKDIR /w
+COPY metadata-service /w/metadata-service
+WORKDIR /w/metadata-service
+RUN mvn -B -q package -DskipTests
+
+FROM eclipse-temurin:17-jre-jammy
 WORKDIR /app
-COPY pom.xml .
-COPY src ./src
-RUN mvn clean package -DskipTests
-
-# Runtime stage
-FROM eclipse-temurin:17-jre-alpine
-WORKDIR /app
-
-# Create non-root user
-RUN addgroup -S qualiged && adduser -S qualiged -G qualiged
-USER qualiged
-
-# Copy jar
-COPY --from=build /app/target/*.jar app.jar
-
-# Expose port
-EXPOSE 8083
-
-# Health check
-HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
-    CMD wget --no-verbose --tries=1 --spider http://localhost:8083/actuator/health || exit 1
-
-# JVM options
-ENV JAVA_OPTS="-Xms512m -Xmx1024m -XX:+UseG1GC"
-
-ENTRYPOINT ["sh", "-c", "java $JAVA_OPTS -jar app.jar"]
+COPY --from=build /w/metadata-service/target/metadata-service-1.0.0-SNAPSHOT.jar app.jar
+EXPOSE 8088
+HEALTHCHECK --interval=30s --timeout=10s --start-period=90s --retries=3 \
+  CMD bash -c 'echo > /dev/tcp/127.0.0.1/8088' || exit 1
+ENTRYPOINT ["java", "-jar", "/app/app.jar"]
