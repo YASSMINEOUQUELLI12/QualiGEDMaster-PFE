@@ -7,15 +7,23 @@ RUN mvn -B -q -f conversion-service/pom.xml package -DskipTests
 
 FROM eclipse-temurin:17-jre-jammy
 
+# Writer seul ne suffit souvent pas pour PDF→DOC/DOCX (filtre PDF / import). Draw + Calc couvrent PDF→Office et XLSX.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libreoffice-writer \
+    && apt-get install -y --no-install-recommends \
+        libreoffice-writer \
+        libreoffice-draw \
+        libreoffice-calc \
+        libreoffice-pdfimport \
+        libreoffice-java-common \
+        fonts-dejavu-core \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 COPY --from=build /w/conversion-service/target/conversion-service-0.0.1-SNAPSHOT.jar app.jar
 
 ENV CONVERSION_OUTPUT_DIR=/app/output \
-    LIBREOFFICE_PATH=soffice
+    LIBREOFFICE_PATH=soffice \
+    OCR_SERVICE_URL=http://ocr-service:8087
 
 RUN mkdir -p /app/output
 

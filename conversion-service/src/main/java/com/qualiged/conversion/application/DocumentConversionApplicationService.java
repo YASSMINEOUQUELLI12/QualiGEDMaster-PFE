@@ -46,7 +46,7 @@ public class DocumentConversionApplicationService {
         if (!conversionEngine.supports(ext, targetFormat)) {
             log.warn("Unsupported conversion: ext={}, target={}", ext, targetFormat);
             return ConvertDocumentResponse.failure(
-                    "Conversion non supportée pour le moment (DOCX → PDF uniquement).",
+                    "Conversion non supportée (DOCX→PDF, PDF→Office, Excel→PDF/Word, JPG/JPEG/PNG→PDF, image→DOCX via OCR).",
                     "UNSUPPORTED_CONVERSION");
         }
 
@@ -72,8 +72,8 @@ public class DocumentConversionApplicationService {
         Path jobDir = outputRoot.resolve("job-" + UUID.randomUUID());
 
         try {
-            Path pdfPath = conversionEngine.convert(sourcePath, jobDir);
-            String absolute = pdfPath.toAbsolutePath().toString();
+            Path outputPath = conversionEngine.convert(sourcePath, jobDir, targetFormat);
+            String absolute = outputPath.toAbsolutePath().toString();
             return ConvertDocumentResponse.ok(absolute, "Conversion réussie");
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -83,19 +83,25 @@ public class DocumentConversionApplicationService {
         }
     }
 
+    public record UploadedConversionResult(byte[] bytes, String outputFileName, String outputExtension) {}
+
     /**
-     * Accepts an uploaded DOCX from the UI, writes it under the configured output directory,
-     * runs DOCX→PDF conversion, returns PDF bytes and removes staging/job directories.
+     * Accepts an uploaded file from the UI and converts it to a target format.
      */
-    public byte[] convertUploadedDocxToPdf(MultipartFile file) {
+    public UploadedConversionResult convertUploadedFile(MultipartFile file, String targetFormat) {
         if (file == null || file.isEmpty()) {
             throw new IllegalArgumentException("Fichier vide");
         }
         String original = file.getOriginalFilename();
-        if (!StringUtils.hasText(original) || !original.toLowerCase(Locale.ROOT).endsWith(".docx")) {
-            throw new IllegalArgumentException("Seuls les fichiers .docx sont acceptés pour la conversion PDF");
+        if (!StringUtils.hasText(original)) {
+            throw new IllegalArgumentException("Nom de fichier invalide");
         }
-        String safeName = sanitizeUploadFileName(original);
+        String normalizedTarget = normalizeTargetFormat(targetFormat);
+        String sourceExt = extension(Paths.get(original)).toLowerCase(Locale.ROOT);
+        if (!conversionEngine.supports(sourceExt, normalizedTarget)) {
+            throw new IllegalArgumentException("Conversion non supportée: " + sourceExt + " → " + normalizedTarget);
+        }
+        String safeName = sanitizeUploadFileName(original, sourceExt);
         Path outputRoot = Paths.get(properties.getOutputDirectory()).normalize().toAbsolutePath();
         try {
             Files.createDirectories(outputRoot);
@@ -106,40 +112,64 @@ public class DocumentConversionApplicationService {
         String uploadId = UUID.randomUUID().toString();
         Path stagingDir = outputRoot.resolve("upload-" + uploadId);
         Path source = stagingDir.resolve(safeName);
-        Path pdfPath = null;
+        Path outputPath = null;
         try {
             Files.createDirectories(stagingDir);
             Files.copy(file.getInputStream(), source, StandardCopyOption.REPLACE_EXISTING);
 
             ConvertDocumentResponse resp = convert(ConvertDocumentRequest.builder()
                     .sourcePath(source.toAbsolutePath().toString())
-                    .targetFormat("PDF")
+                    .targetFormat(normalizedTarget)
                     .build());
             if (!resp.isSuccess()) {
                 throw new ConversionEngineException(resp.getMessage() != null ? resp.getMessage() : "Conversion refusée");
             }
-            pdfPath = Paths.get(resp.getOutputPath());
-            return Files.readAllBytes(pdfPath);
+            outputPath = Paths.get(resp.getOutputPath());
+            String outputFileName = suggestOutputFileName(original, normalizedTarget);
+            return new UploadedConversionResult(
+                    Files.readAllBytes(outputPath),
+                    outputFileName,
+                    normalizedTarget.toLowerCase(Locale.ROOT));
         } catch (IOException e) {
             throw new UncheckedIOException("Lecture ou écriture impossible pendant la conversion", e);
         } finally {
             deleteDirectoryQuietly(stagingDir);
-            if (pdfPath != null) {
-                deleteDirectoryQuietly(pdfPath.getParent());
+            if (outputPath != null) {
+                deleteDirectoryQuietly(outputPath.getParent());
             }
         }
     }
 
-    private static String sanitizeUploadFileName(String name) {
+    private static String sanitizeUploadFileName(String name, String sourceExt) {
         String base = Paths.get(name).getFileName().toString();
-        if (!base.toLowerCase(Locale.ROOT).endsWith(".docx")) {
-            base = base + ".docx";
+        if (!StringUtils.hasText(sourceExt)) {
+            sourceExt = ".bin";
+        }
+        if (!base.toLowerCase(Locale.ROOT).endsWith(sourceExt)) {
+            base = base + sourceExt;
         }
         String cleaned = base.replaceAll("[^a-zA-Z0-9._\\-]", "_");
-        if (cleaned.length() > 180) {
-            cleaned = cleaned.substring(0, 176) + ".docx";
+        if (cleaned.length() > 200) {
+            String suffix = sourceExt.startsWith(".") ? sourceExt : "." + sourceExt;
+            cleaned = cleaned.substring(0, 200 - suffix.length()) + suffix;
         }
         return cleaned;
+    }
+
+    private static String normalizeTargetFormat(String targetFormat) {
+        if (!StringUtils.hasText(targetFormat)) {
+            throw new IllegalArgumentException("Format cible obligatoire");
+        }
+        return targetFormat.trim().toUpperCase(Locale.ROOT);
+    }
+
+    private static String suggestOutputFileName(String originalName, String targetFormat) {
+        String base = Paths.get(originalName).getFileName().toString();
+        int i = base.lastIndexOf('.');
+        if (i > 0) {
+            base = base.substring(0, i);
+        }
+        return base + "." + targetFormat.toLowerCase(Locale.ROOT);
     }
 
     private static void deleteDirectoryQuietly(Path dir) {
