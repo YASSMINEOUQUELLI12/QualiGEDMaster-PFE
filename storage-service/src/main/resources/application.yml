@@ -11,4 +11,5 @@ spring:
     show-sql: true
 
 server:
-  port: 8086
+  # 8090 : évite le conflit avec conversion-service (8086) dans Docker Compose
+  port: 8090

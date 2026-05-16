@@ -11,4 +11,5 @@ spring:
     show-sql: true
 
 server:
-  port: 8085
+  # 8091 : évite le conflit avec notification-service (8085) dans Docker Compose
+  port: 8091
