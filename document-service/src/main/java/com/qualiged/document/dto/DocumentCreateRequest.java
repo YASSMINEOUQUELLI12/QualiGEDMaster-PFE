@@ -13,4 +13,10 @@ public class DocumentCreateRequest {
     private String type;
     @NotBlank
     private String author;
+
+    /** Métadonnée optionnelle indexée FULLTEXT. */
+    private String description;
+
+    /** Texte plein (ex. OCR) optionnel, indexé FULLTEXT. */
+    private String contenu;
 }

@@ -1,6 +1,7 @@
 package com.qualiged.document.dto;
 
 import com.qualiged.document.entity.DocumentStatus;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.Builder;
 import lombok.Getter;
 
@@ -9,9 +10,12 @@ import java.util.List;
 
 @Getter
 @Builder
+@JsonInclude(JsonInclude.Include.NON_NULL)
 public class DocumentResponse {
     private Long id;
     private String title;
+    private String description;
+    private String contenu;
     private String type;
     private String author;
     private LocalDateTime dateCreation;
@@ -21,5 +25,9 @@ public class DocumentResponse {
     private String validationComment;
     private LocalDateTime validationDate;
     private boolean deleted;
+    /**
+     * MySQL MATCH ... AGAINST relevance when the list was built with full-text search; omitted otherwise.
+     */
+    private Double relevanceScore;
     private List<DocumentVersionResponse> versions;
 }

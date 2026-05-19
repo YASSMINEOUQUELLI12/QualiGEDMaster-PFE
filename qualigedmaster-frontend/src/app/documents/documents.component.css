@@ -103,7 +103,7 @@
   background: linear-gradient(135deg, rgba(250, 243, 231, 0.95), rgba(235, 216, 190, 0.92));
   box-shadow: 0 8px 22px rgba(93, 64, 55, 0.12);
   color: var(--text-brown);
-  padding: 10px 42px 10px 48px;
+  padding: 10px 42px 10px 16px;
   appearance: none;
   -webkit-appearance: none;
   -moz-appearance: none;
@@ -1066,7 +1066,7 @@
 }
 
 .premium-create-input {
-  padding-left: 44px;
+  padding-left: 14px;
   height: 44px;
   border-radius: 14px;
   background: rgba(246, 236, 223, 0.92);
@@ -1087,7 +1087,7 @@
   background: linear-gradient(145deg, rgba(252, 246, 236, 0.82), rgba(246, 233, 214, 0.72));
   border: 1px solid rgba(226, 204, 168, 0.55);
   box-shadow: 0 10px 24px rgba(90, 63, 37, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.6);
-  padding-left: 48px;
+  padding-left: 16px;
   padding-right: 40px;
   font-weight: 700;
   color: #3a3028;
@@ -1204,13 +1204,142 @@
   font-weight: 700;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 0;
   background: linear-gradient(180deg, #e4b21b, #d29f16);
   box-shadow: 0 7px 14px rgba(210, 159, 22, 0.3);
 }
 
 .create-btn-primary:hover {
   background: linear-gradient(180deg, #e6b724, #d6a61f);
+}
+
+/* —— Sélecteur « Type » : bouton + menu (icônes Word / PDF / Image / Excel depuis assets) —— */
+.create-type-select-shell {
+  position: relative;
+}
+
+.create-type-trigger {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: 44px;
+  box-sizing: border-box;
+  border-radius: 14px;
+  background: rgba(246, 236, 223, 0.92);
+  border: 1px solid rgba(207, 184, 148, 0.55);
+  box-shadow: 0 2px 8px rgba(119, 90, 58, 0.06);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-brown);
+  padding: 0 36px 0 14px;
+  cursor: pointer;
+  font-family: inherit;
+  transition: var(--transition);
+}
+
+.create-type-trigger:hover {
+  background: rgba(246, 236, 223, 0.96);
+  border-color: rgba(207, 184, 148, 0.65);
+  box-shadow: 0 2px 8px rgba(119, 90, 58, 0.08);
+}
+
+.create-type-trigger:focus-visible {
+  outline: none;
+  background: rgba(246, 236, 223, 0.96);
+  border-color: rgba(202, 151, 47, 0.55);
+  box-shadow: 0 0 0 4px rgba(218, 165, 32, 0.11), 0 4px 12px rgba(117, 85, 53, 0.08);
+}
+
+.create-type-trigger-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.create-type-trigger-icon,
+.create-type-menu-icon {
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.create-type-trigger-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.create-type-trigger-placeholder {
+  color: rgba(139, 115, 85, 0.55);
+}
+
+.create-type-select-shell .type-chevron.create-type-select-chevron {
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  border-right: 2px solid rgba(139, 115, 85, 0.5);
+  border-bottom: 2px solid rgba(139, 115, 85, 0.5);
+  font-size: 0;
+  line-height: 0;
+  transform: translateY(-65%) rotate(45deg);
+  opacity: 0.85;
+  transition: transform 0.2s ease;
+}
+
+.create-type-select-shell--open .type-chevron.create-type-select-chevron {
+  transform: translateY(-35%) rotate(225deg);
+}
+
+.create-type-menu {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 200;
+  border-radius: 14px;
+  background: rgba(252, 248, 242, 0.98);
+  border: 1px solid rgba(207, 184, 148, 0.55);
+  box-shadow: 0 12px 32px rgba(62, 50, 40, 0.14);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.create-type-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  cursor: pointer;
+  padding: 8px 10px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-brown);
+  text-align: left;
+  font-family: inherit;
+  transition: background 0.15s ease;
+}
+
+.create-type-menu-item:hover {
+  background: rgba(246, 236, 223, 0.9);
+}
+
+.create-type-menu-item--active {
+  background: rgba(218, 165, 32, 0.14);
 }
 
 .sr-only {
@@ -1458,26 +1587,154 @@
   margin-bottom: 8px;
 }
 
-/* Bannière conversion DOCX → PDF (conversion-service) */
+/* Carte conversion (DOCX→PDF, PDF→Office, conversion-service) */
 .docx-convert-banner {
-  margin-top: 12px;
-  padding: 14px 16px;
+  margin-top: 14px;
+}
+
+.docx-convert-banner--card {
+  padding: 18px 20px;
+  border-radius: 16px;
+  border: 1px solid rgba(139, 90, 43, 0.14);
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.92) 0%, rgba(255, 251, 245, 0.98) 100%);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.8) inset,
+    0 8px 28px rgba(62, 39, 18, 0.08),
+    0 2px 8px rgba(62, 39, 18, 0.04);
+}
+
+.docx-convert-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.docx-convert-card-icon {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
   border-radius: 12px;
-  border: 1px solid rgba(218, 165, 32, 0.45);
-  background: rgba(255, 248, 220, 0.55);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+}
+
+.docx-convert-card-icon--word {
+  display: block;
+  box-sizing: border-box;
+  padding: 5px;
+  object-fit: contain;
+  background: #fff;
+}
+
+.docx-convert-card-icon--pdf {
+  display: block;
+  box-sizing: border-box;
+  padding: 5px;
+  object-fit: contain;
+  background: #fff;
+}
+
+.docx-convert-card-icon--excel {
+  display: block;
+  box-sizing: border-box;
+  padding: 5px;
+  object-fit: contain;
+  background: #fff;
+}
+
+.docx-convert-card-body {
+  min-width: 0;
+  flex: 1;
+}
+
+.docx-convert-title {
+  margin: 0 0 6px;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--text-brown);
 }
 
 .docx-convert-text {
-  margin: 0 0 12px;
+  margin: 0;
   font-size: 14px;
-  line-height: 1.45;
+  line-height: 1.5;
   color: var(--text-brown);
+  opacity: 0.92;
+}
+
+.docx-convert-format-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.65);
+  border: 1px solid rgba(139, 90, 43, 0.1);
+}
+
+.docx-convert-format-label {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--secondary-brown);
+  opacity: 0.85;
+}
+
+.docx-convert-segmented {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 10px;
+  background: rgba(139, 90, 43, 0.08);
+  border: 1px solid rgba(139, 90, 43, 0.12);
+  gap: 2px;
+}
+
+.docx-convert-segment {
+  min-width: 72px;
+  padding: 8px 14px;
+  border: none;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  font-family: inherit;
+  color: var(--text-brown);
+  background: transparent;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.docx-convert-segment:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.7);
+}
+
+.docx-convert-segment:focus-visible {
+  outline: 2px solid rgba(218, 165, 32, 0.75);
+  outline-offset: 2px;
+}
+
+.docx-convert-segment:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.docx-convert-segment--active {
+  background: #fff;
+  color: var(--text-brown);
+  box-shadow: 0 1px 4px rgba(62, 39, 18, 0.12);
 }
 
 .docx-convert-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
+  align-items: center;
 }
 
 .docx-convert-btn {

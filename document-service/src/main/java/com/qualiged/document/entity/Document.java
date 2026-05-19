@@ -46,6 +46,12 @@ public class Document {
     @Column(nullable = false)
     private String title;
 
+    @Column(columnDefinition = "TEXT")
+    private String description;
+
+    @Column(name = "contenu", columnDefinition = "LONGTEXT")
+    private String contenu;
+
     @Column(nullable = false)
     private String type;
 

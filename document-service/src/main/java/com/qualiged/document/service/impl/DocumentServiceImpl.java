@@ -11,11 +11,12 @@ import com.qualiged.document.entity.DocumentStatus;
 import com.qualiged.document.entity.DocumentVersion;
 import com.qualiged.document.exception.NotFoundException;
 import com.qualiged.document.repository.DocumentRepository;
+import com.qualiged.document.repository.DocumentSearchPage;
 import com.qualiged.document.service.DocumentService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.PathResource;
 import org.springframework.core.io.Resource;
@@ -52,6 +53,8 @@ public class DocumentServiceImpl implements DocumentService {
                 .title(request.getTitle())
                 .type(request.getType())
                 .author(request.getAuthor())
+                .description(request.getDescription())
+                .contenu(request.getContenu())
                 .dateCreation(LocalDateTime.now())
                 .statut(DocumentStatus.EN_ATTENTE)
                 .currentVersion(0)
@@ -61,12 +64,12 @@ public class DocumentServiceImpl implements DocumentService {
 
     @Override
     @Transactional(readOnly = true)
-    public DocumentSearchResponse getDocuments(Long userId, String title, String type, String author, DocumentStatus status, LocalDate fromDate, LocalDate toDate, int page, int size, boolean archived, boolean deleted) {
-        Pageable pageable = PageRequest.of(Math.max(page, 0), Math.max(size, 1));
+    public DocumentSearchResponse getDocuments(Long userId, String title, String type, String author, DocumentStatus status, LocalDate fromDate, LocalDate toDate, int page, int size, boolean archived, boolean deleted, String sort, String direction) {
+        Pageable pageable = buildPageable(page, size, sort, direction, StringUtils.hasText(title));
         DocumentStatus effectiveStatus = archived ? DocumentStatus.ARCHIVE : status;
         LocalDateTime fromDateTime = fromDate != null ? fromDate.atStartOfDay() : null;
         LocalDateTime toDateTime = toDate != null ? toDate.atTime(LocalTime.MAX) : null;
-        Page<Document> resultPage = documentRepository.searchAccessible(
+        DocumentSearchPage searchPage = documentRepository.searchAccessible(
                 userId,
                 normalize(title),
                 normalize(type),
@@ -77,8 +80,12 @@ public class DocumentServiceImpl implements DocumentService {
                 deleted,
                 pageable
         );
+        var resultPage = searchPage.page();
+        var scores = searchPage.relevanceByDocumentId();
         return DocumentSearchResponse.builder()
-                .items(resultPage.getContent().stream().map(this::toResponse).toList())
+                .items(resultPage.getContent().stream()
+                        .map(d -> toResponse(d, scores.get(d.getId())))
+                        .toList())
                 .page(resultPage.getNumber())
                 .size(resultPage.getSize())
                 .totalElements(resultPage.getTotalElements())
@@ -98,6 +105,8 @@ public class DocumentServiceImpl implements DocumentService {
         document.setTitle(request.getTitle());
         document.setType(request.getType());
         document.setAuthor(request.getAuthor());
+        document.setDescription(request.getDescription());
+        document.setContenu(request.getContenu());
         return toResponse(documentRepository.save(document));
     }
 
@@ -271,9 +280,15 @@ public class DocumentServiceImpl implements DocumentService {
     }
 
     private DocumentResponse toResponse(Document document) {
+        return toResponse(document, null);
+    }
+
+    private DocumentResponse toResponse(Document document, Double relevanceScore) {
         return DocumentResponse.builder()
                 .id(document.getId())
                 .title(document.getTitle())
+                .description(document.getDescription())
+                .contenu(document.getContenu())
                 .type(document.getType())
                 .author(document.getAuthor())
                 .dateCreation(document.getDateCreation())
@@ -283,6 +298,7 @@ public class DocumentServiceImpl implements DocumentService {
                 .validationComment(document.getValidationComment())
                 .validationDate(document.getValidationDate())
                 .deleted(document.isDeleted())
+                .relevanceScore(relevanceScore)
                 .versions(document.getVersions().stream().map(v -> DocumentVersionResponse.builder()
                         .id(v.getId())
                         .versionNumber(v.getVersionNumber())
@@ -294,5 +310,25 @@ public class DocumentServiceImpl implements DocumentService {
 
     private String normalize(String value) {
         return StringUtils.hasText(value) ? value : null;
+    }
+
+    private static Pageable buildPageable(int page, int size, String sort, String direction, boolean textSearchActive) {
+        int p = Math.max(page, 0);
+        int s = Math.max(size, 1);
+        if (!StringUtils.hasText(sort)) {
+            if (textSearchActive) {
+                return PageRequest.of(p, s, Sort.by(Sort.Direction.DESC, "relevanceScore"));
+            }
+            return PageRequest.of(p, s);
+        }
+        Sort.Direction dir = Sort.Direction.DESC;
+        if (StringUtils.hasText(direction)) {
+            try {
+                dir = Sort.Direction.fromString(direction.trim());
+            } catch (IllegalArgumentException ignored) {
+                // keep default DESC
+            }
+        }
+        return PageRequest.of(p, s, Sort.by(dir, sort.trim()));
     }
 }

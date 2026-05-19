@@ -59,9 +59,11 @@ public class DocumentController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             @RequestParam(defaultValue = "false") boolean archived,
-            @RequestParam(defaultValue = "false") boolean deleted) {
+            @RequestParam(defaultValue = "false") boolean deleted,
+            @RequestParam(required = false) String sort,
+            @RequestParam(required = false) String direction) {
         Long userId = extractUserIdFromBearer(authorization);
-        return ResponseEntity.ok(documentService.getDocuments(userId, title, type, author, status, fromDate, toDate, page, size, archived, deleted));
+        return ResponseEntity.ok(documentService.getDocuments(userId, title, type, author, status, fromDate, toDate, page, size, archived, deleted, sort, direction));
     }
 
     @GetMapping("/{id}")

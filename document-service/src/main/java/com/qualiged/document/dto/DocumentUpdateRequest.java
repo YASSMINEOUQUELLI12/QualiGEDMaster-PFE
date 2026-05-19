@@ -13,4 +13,8 @@ public class DocumentUpdateRequest {
     private String type;
     @NotBlank
     private String author;
+
+    private String description;
+
+    private String contenu;
 }

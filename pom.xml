@@ -21,6 +21,7 @@
         <module>user-service</module>
         <module>document-service</module>
         <module>conversion-service</module>
+        <module>ocr-service</module>
         <module>api-gateway</module>
         <module>workflow-service</module>
         <!-- Placeholders for other services -->

@@ -15,7 +15,7 @@ import java.time.LocalDate;
 public interface DocumentService {
     DocumentResponse createDocument(Long userId, DocumentCreateRequest request);
 
-    DocumentSearchResponse getDocuments(Long userId, String title, String type, String author, DocumentStatus status, LocalDate fromDate, LocalDate toDate, int page, int size, boolean archived, boolean deleted);
+    DocumentSearchResponse getDocuments(Long userId, String title, String type, String author, DocumentStatus status, LocalDate fromDate, LocalDate toDate, int page, int size, boolean archived, boolean deleted, String sort, String direction);
 
     DocumentResponse getDocument(Long userId, Long id);
 

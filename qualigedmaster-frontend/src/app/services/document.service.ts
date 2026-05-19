@@ -14,6 +14,8 @@ export interface DocumentVersion {
 export interface DocumentModel {
   id: number;
   title: string;
+  description?: string | null;
+  contenu?: string | null;
   type: string;
   author: string;
   dateCreation: string;
@@ -23,6 +25,8 @@ export interface DocumentModel {
   validationComment?: string | null;
   validationDate?: string | null;
   deleted?: boolean;
+  /** Présent lors d'une recherche FULLTEXT côté API */
+  relevanceScore?: number | null;
   versions: DocumentVersion[];
 }
 
@@ -53,6 +57,9 @@ export class DocumentService {
     size?: number;
     archived?: boolean;
     deleted?: boolean;
+    /** Propriété JPA : dateCreation, title, author, type, statut, relevance (recherche FULLTEXT uniquement) */
+    sort?: string;
+    direction?: 'ASC' | 'DESC';
   }): Observable<DocumentSearchResponse> {
     const params = new URLSearchParams();
     if (filters?.title) params.append('title', filters.title);
@@ -65,6 +72,8 @@ export class DocumentService {
     if (filters?.size !== undefined) params.append('size', String(filters.size));
     if (filters?.archived) params.append('archived', 'true');
     if (filters?.deleted) params.append('deleted', 'true');
+    if (filters?.sort) params.append('sort', filters.sort);
+    if (filters?.direction) params.append('direction', filters.direction);
     const query = params.toString();
     const url = query ? `${this.apiUrl}?${query}` : this.apiUrl;
     return this.http.get<DocumentSearchResponse>(url, { headers: this.buildHeaders() });
@@ -78,7 +87,13 @@ export class DocumentService {
     return this.http.get<DocumentModel>(`${this.apiUrl}/${id}`, { headers: this.buildHeaders() });
   }
 
-  updateDocument(id: number, payload: { title: string; type: string; author: string }): Observable<DocumentModel> {
+  updateDocument(id: number, payload: {
+    title: string;
+    type: string;
+    author: string;
+    description?: string | null;
+    contenu?: string | null;
+  }): Observable<DocumentModel> {
     return this.http.put<DocumentModel>(`${this.apiUrl}/${id}`, payload, { headers: this.buildHeaders() });
   }
 

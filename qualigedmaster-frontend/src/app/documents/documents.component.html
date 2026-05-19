@@ -84,7 +84,6 @@
             <div class="form-group create-field">
               <label for="doc-title">Titre</label>
               <div class="create-input-shell">
-                <span class="create-leading-icon">📄</span>
                 <input
                   id="doc-title"
                   type="text"
@@ -97,25 +96,51 @@
             </div>
             <div class="form-row-doc">
               <div class="form-group create-field">
-                <label for="doc-type">Type</label>
-                <div class="doc-type-select-shell">
-                  <span class="type-leading-icon type-file-icon" [ngClass]="selectedCreateTypeIconClass"></span>
-                  <select
-                    id="doc-type"
-                    class="form-input doc-type-select premium-create-select"
-                    [(ngModel)]="newDocument.type"
-                    name="docType"
+                <label id="doc-type-label">Type</label>
+                <div
+                  #createTypeRoot
+                  class="doc-type-select-shell create-type-select-shell"
+                  [class.create-type-select-shell--open]="isCreateTypeMenuOpen"
+                >
+                  <input type="hidden" [(ngModel)]="newDocument.type" name="docType" />
+                  <button
+                    type="button"
+                    id="doc-type-trigger"
+                    class="create-type-trigger"
+                    (click)="toggleCreateTypeMenu($event)"
+                    [attr.aria-expanded]="isCreateTypeMenuOpen"
+                    aria-haspopup="listbox"
+                    aria-labelledby="doc-type-label"
                   >
-                    <option value="" disabled>Sélectionner un type</option>
-                    <option *ngFor="let type of documentTypeOptions" [value]="type.value">{{ type.label }}</option>
-                  </select>
-                  <span class="type-chevron">⌄</span>
+                    <span class="create-type-trigger-main">
+                      <ng-container *ngIf="getSelectedCreateTypeOption() as sel; else typePh">
+                        <img [src]="sel.iconSrc" alt="" class="create-type-trigger-icon" />
+                        <span class="create-type-trigger-label">{{ sel.label }}</span>
+                      </ng-container>
+                      <ng-template #typePh>
+                        <span class="create-type-trigger-placeholder">Sélectionner un type</span>
+                      </ng-template>
+                    </span>
+                    <span class="type-chevron create-type-select-chevron" aria-hidden="true"></span>
+                  </button>
+                  <div *ngIf="isCreateTypeMenuOpen" class="create-type-menu" role="listbox" aria-labelledby="doc-type-label">
+                    <button
+                      *ngFor="let type of documentTypeOptions"
+                      type="button"
+                      role="option"
+                      class="create-type-menu-item"
+                      [class.create-type-menu-item--active]="newDocument.type === type.value"
+                      (click)="selectCreateDocumentType(type.value, $event)"
+                    >
+                      <img [src]="type.iconSrc" alt="" class="create-type-menu-icon" />
+                      <span>{{ type.label }}</span>
+                    </button>
+                  </div>
                 </div>
               </div>
               <div class="form-group create-field">
                 <label for="doc-author">Auteur</label>
                 <div class="create-input-shell">
-                  <span class="create-leading-icon">👤</span>
                   <input
                     id="doc-author"
                     type="text"
@@ -128,26 +153,136 @@
               </div>
             </div>
             <div class="form-group create-field">
-              <label for="doc-file">Fichier (PDF/DOCX/Image)</label>
+              <label for="doc-file">Fichier (PDF / DOC / DOCX / XLS / XLSX / JPG / JPEG / PNG)</label>
               <div class="file-picker-shell">
                 <label class="file-picker-trigger" for="doc-file">⭳</label>
                 <div class="file-picker-content">
                   <label class="file-picker-title" for="doc-file">Choisir un fichier</label>
                   <span class="file-picker-name">{{ getSelectedNewDocumentFileName() }}</span>
                 </div>
-                <input id="doc-file" type="file" class="premium-file-input-hidden" (change)="onNewDocumentFileSelected($event)">
+                <input id="doc-file" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png" class="premium-file-input-hidden" (change)="onNewDocumentFileSelected($event)">
               </div>
-              <div *ngIf="showDocxConversionOffer" class="docx-convert-banner" role="region" aria-label="Conversion Word vers PDF">
-                <p class="docx-convert-text">Fichier <strong>.docx</strong> détecté. Vous pouvez le convertir en PDF via le microservice de conversion avant l’envoi.</p>
+              <div *ngIf="showDocxConversionOffer" class="docx-convert-banner docx-convert-banner--card" role="region" aria-label="Conversion de document">
+                <div class="docx-convert-card-head">
+                  <img
+                    class="docx-convert-card-icon docx-convert-card-icon--word"
+                    src="assets/wordlogo.png"
+                    width="44"
+                    height="44"
+                    alt=""
+                    aria-hidden="true"
+                  />
+                  <div class="docx-convert-card-body">
+                    <p class="docx-convert-title">Fichier Word (.docx)</p>
+                    <p class="docx-convert-text">Vous pouvez générer un PDF via le service de conversion avant l’envoi, ou conserver le fichier tel quel.</p>
+                  </div>
+                </div>
                 <div class="docx-convert-actions">
                   <button type="button" class="btn-primary docx-convert-btn" (click)="convertSelectedDocxToPdf()" [disabled]="convertingToPdf">
-                    {{ convertingToPdf ? 'Conversion en cours…' : 'Convertir en PDF' }}
+                    {{ convertingToPdf ? 'Conversion en cours…' : 'Convertir le document' }}
                   </button>
                   <button type="button" class="btn-primary search-btn-secondary docx-convert-btn" (click)="keepDocxWithoutConversion()" [disabled]="convertingToPdf">Garder le DOCX</button>
                 </div>
               </div>
+              <div *ngIf="showPdfConversionOffer" class="docx-convert-banner docx-convert-banner--card" role="region" aria-label="Conversion de document">
+                <div class="docx-convert-card-head">
+                  <img
+                    class="docx-convert-card-icon docx-convert-card-icon--pdf"
+                    src="assets/pdf-file-format.png"
+                    width="44"
+                    height="44"
+                    alt=""
+                    aria-hidden="true"
+                  />
+                  <div class="docx-convert-card-body">
+                    <p class="docx-convert-title">Fichier PDF</p>
+                    <p class="docx-convert-text">Choisissez le format de sortie, puis lancez la conversion. Le fichier converti sera proposé au téléchargement automatiquement.</p>
+                  </div>
+                </div>
+                <div class="docx-convert-format-row">
+                  <span class="docx-convert-format-label" id="pdf-target-format-label">Format de sortie</span>
+                  <div class="docx-convert-segmented" role="group" aria-labelledby="pdf-target-format-label">
+                    <button
+                      type="button"
+                      class="docx-convert-segment"
+                      [class.docx-convert-segment--active]="pdfTargetFormat === 'DOCX'"
+                      [disabled]="convertingToPdf"
+                      [attr.aria-pressed]="pdfTargetFormat === 'DOCX'"
+                      (click)="setPdfTargetFormat('DOCX')"
+                    >
+                      DOCX
+                    </button>
+                    <button
+                      type="button"
+                      class="docx-convert-segment"
+                      [class.docx-convert-segment--active]="pdfTargetFormat === 'XLSX'"
+                      [disabled]="convertingToPdf"
+                      [attr.aria-pressed]="pdfTargetFormat === 'XLSX'"
+                      (click)="setPdfTargetFormat('XLSX')"
+                    >
+                      XLSX
+                    </button>
+                  </div>
+                </div>
+                <div class="docx-convert-actions">
+                  <button type="button" class="btn-primary docx-convert-btn" (click)="convertSelectedPdf()" [disabled]="convertingToPdf">
+                    {{ convertingToPdf ? 'Conversion en cours…' : 'Convertir le document' }}
+                  </button>
+                  <button type="button" class="btn-primary search-btn-secondary docx-convert-btn" (click)="keepPdfWithoutConversion()" [disabled]="convertingToPdf">Garder le PDF</button>
+                </div>
+              </div>
+              <div *ngIf="showExcelConversionOffer" class="docx-convert-banner docx-convert-banner--card" role="region" aria-label="Conversion Excel">
+                <div class="docx-convert-card-head">
+                  <img
+                    class="docx-convert-card-icon docx-convert-card-icon--excel"
+                    src="assets/logo%20(2).png"
+                    width="44"
+                    height="44"
+                    alt=""
+                    aria-hidden="true"
+                  />
+                  <div class="docx-convert-card-body">
+                    <p class="docx-convert-title">Classeur Excel ({{ getExcelFormatLabel() }})</p>
+                    <p class="docx-convert-text">Convertir en PDF pour une diffusion figée, ou en Word (.docx) pour un document éditable (tableaux importés depuis la feuille).</p>
+                  </div>
+                </div>
+                <div class="docx-convert-actions">
+                  <button type="button" class="btn-primary docx-convert-btn" (click)="convertSelectedExcelToPdf()" [disabled]="convertingToPdf">
+                    {{ convertingToPdf ? 'Conversion en cours…' : 'Excel → PDF' }}
+                  </button>
+                  <button type="button" class="btn-primary docx-convert-btn" (click)="convertSelectedExcelToDocx()" [disabled]="convertingToPdf">
+                    {{ convertingToPdf ? 'Conversion en cours…' : 'Excel → Word' }}
+                  </button>
+                  <button type="button" class="btn-primary search-btn-secondary docx-convert-btn" (click)="keepExcelWithoutConversion()" [disabled]="convertingToPdf">Garder Excel</button>
+                </div>
+              </div>
+              <div *ngIf="showImageConversionOffer" class="docx-convert-banner docx-convert-banner--card" role="region" aria-label="Conversion d’image">
+                <div class="docx-convert-card-head">
+                  <img
+                    class="docx-convert-card-icon docx-convert-card-icon--image"
+                    src="assets/image.png"
+                    width="44"
+                    height="44"
+                    alt=""
+                    aria-hidden="true"
+                  />
+                  <div class="docx-convert-card-body">
+                    <p class="docx-convert-title">Image ({{ getRasterImageFormatLabel() }})</p>
+                    <p class="docx-convert-text">Conversion proposée : PDF (mise en page identique à l’image sur une page) ou document Word éditable via reconnaissance de caractères (OCR, Tesseract).</p>
+                  </div>
+                </div>
+                <div class="docx-convert-actions">
+                  <button type="button" class="btn-primary docx-convert-btn" (click)="convertSelectedImageToPdf()" [disabled]="convertingToPdf">
+                    {{ convertingToPdf ? 'Conversion en cours…' : 'Image → PDF' }}
+                  </button>
+                  <button type="button" class="btn-primary docx-convert-btn" (click)="convertSelectedImageToDocxOcr()" [disabled]="convertingToPdf">
+                    {{ convertingToPdf ? 'OCR en cours…' : 'Image → DOCX (OCR)' }}
+                  </button>
+                  <button type="button" class="btn-primary search-btn-secondary docx-convert-btn" (click)="keepImageWithoutConversion()" [disabled]="convertingToPdf">Garder l’image</button>
+                </div>
+              </div>
             </div>
-            <button type="button" class="btn-primary create-btn-primary" (click)="createDocument()">📄 Créer le document</button>
+            <button type="button" class="btn-primary create-btn-primary" (click)="createDocument()">Créer le document</button>
           </div>
         </section>
 
@@ -158,7 +293,7 @@
           <div class="doc-forms search-premium-panel">
             <div class="form-row-doc search-grid-top">
               <div class="form-group search-field">
-                <label for="search-title">Par titre</label>
+                <label for="search-title">Recherche texte</label>
                 <div class="search-input-shell">
                   <span class="search-leading-icon">🔍</span>
                   <input
@@ -167,7 +302,8 @@
                     class="form-input premium-search-input"
                     [(ngModel)]="titleSearch"
                     name="titleSearch"
-                    placeholder="Mot-clé dans le titre"
+                    placeholder="Titre, description ou contenu"
+                    (input)="loadDocuments()"
                   >
                 </div>
               </div>
@@ -269,6 +405,7 @@
               <col class="col-doc-date" />
               <col class="col-doc-status" />
               <col class="col-doc-version" />
+              <col class="col-doc-relevance" />
               <col class="col-doc-history" />
               <col class="col-doc-actions" />
             </colgroup>
@@ -280,6 +417,7 @@
                 <th>Date création</th>
                 <th>Statut</th>
                 <th>Version</th>
+                <th *ngIf="hasRelevanceScores">Pertinence</th>
                 <th>Historique</th>
                 <th class="th-actions-main" scope="col">Actions</th>
               </tr>
@@ -305,6 +443,10 @@
                   <span class="status-badge" [ngClass]="statusClass(doc.statut)">{{ statusLabel(doc.statut) }}</span>
                 </td>
                 <td class="cell-version">v{{ doc.currentVersion }}</td>
+                <td class="cell-relevance" *ngIf="hasRelevanceScores">
+                  <span *ngIf="doc.relevanceScore != null">{{ doc.relevanceScore | number:'1.2-2' }}</span>
+                  <span *ngIf="doc.relevanceScore == null">—</span>
+                </td>
                 <td class="cell-versions">
                   <span class="cell-versions-inner">
                     <ng-container *ngFor="let version of doc.versions; let last = last">
@@ -382,6 +524,14 @@
           <div class="form-group create-field">
             <label for="edit-author">Auteur</label>
             <input id="edit-author" type="text" class="form-input premium-create-input" [(ngModel)]="editDocument.author" name="editAuthor">
+          </div>
+          <div class="form-group create-field">
+            <label for="edit-description">Description</label>
+            <textarea id="edit-description" rows="2" class="form-input premium-create-input" [(ngModel)]="editDocument.description" name="editDescription" placeholder="Résumé indexé pour la recherche"></textarea>
+          </div>
+          <div class="form-group create-field">
+            <label for="edit-contenu">Contenu (texte / OCR)</label>
+            <textarea id="edit-contenu" rows="4" class="form-input premium-create-input" [(ngModel)]="editDocument.contenu" name="editContenu" placeholder="Texte intégral indexé pour la recherche"></textarea>
           </div>
           <div class="form-row-doc">
             <button type="button" class="btn-primary" (click)="saveEditDocument()">Enregistrer</button>

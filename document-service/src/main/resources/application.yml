@@ -2,7 +2,7 @@ spring:
   application:
     name: document-service
   datasource:
-    url: jdbc:mysql://127.0.0.1:3307/document-service-db?createDatabaseIfNotExist=true
+    url: jdbc:mysql://127.0.0.1:3307/qualiged_document?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
     username: root
     password: root
   jpa:

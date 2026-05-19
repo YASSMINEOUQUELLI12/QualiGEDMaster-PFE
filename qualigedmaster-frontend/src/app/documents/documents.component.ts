@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, HostListener, ViewChild, ElementRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -26,12 +26,16 @@ export class DocumentsComponent implements OnInit {
   isFileTypeMenuOpen = false;
   totalDocuments = 0;
 
+  get hasRelevanceScores(): boolean {
+    return this.documents.some((d) => d.relevanceScore != null);
+  }
+
   isConsultModalOpen = false;
   consultedDocument: DocumentModel | null = null;
 
   isEditModalOpen = false;
   editingDocumentId: number | null = null;
-  editDocument = { title: '', type: '', author: '' };
+  editDocument = { title: '', type: '', author: '', description: '', contenu: '' };
 
   readonly fileTypeOptions = [
     { label: 'Tous les types', value: '', iconClass: 'type-icon-all' },
@@ -40,11 +44,11 @@ export class DocumentsComponent implements OnInit {
     { label: 'Word', value: 'Word', iconClass: 'type-icon-word' },
     { label: 'Excel', value: 'Excel', iconClass: 'type-icon-excel' }
   ];
-  readonly documentTypeOptions = [
-    { label: 'PDF', value: 'PDF' },
-    { label: 'Excel', value: 'Excel' },
-    { label: 'Image', value: 'Image' },
-    { label: 'Word', value: 'Word' }
+  readonly documentTypeOptions: { label: string; value: string; iconSrc: string }[] = [
+    { label: 'Word', value: 'Word', iconSrc: 'assets/wordlogo.png' },
+    { label: 'PDF', value: 'PDF', iconSrc: 'assets/pdf-file-format.png' },
+    { label: 'Image', value: 'Image', iconSrc: 'assets/image.png' },
+    { label: 'Excel', value: 'Excel', iconSrc: 'assets/logo%20(2).png' }
   ];
 
   newDocument = {
@@ -54,11 +58,20 @@ export class DocumentsComponent implements OnInit {
   };
 
   selectedNewDocumentFile: File | null = null;
-  /** Proposition de conversion DOCX → PDF après sélection de fichier. */
+  /** Propositions de conversion après sélection de fichier. */
   showDocxConversionOffer = false;
+  showPdfConversionOffer = false;
+  showImageConversionOffer = false;
+  showExcelConversionOffer = false;
+  /** PDF → Word (.docx) ou Excel (.xlsx). */
+  pdfTargetFormat: 'DOCX' | 'XLSX' = 'DOCX';
   convertingToPdf = false;
   loading = false;
   errorMessage = '';
+
+  /** Menu « Type » nouveau document (icônes assets). */
+  isCreateTypeMenuOpen = false;
+  @ViewChild('createTypeRoot') createTypeRoot?: ElementRef<HTMLElement>;
 
   currentUser: { userId: number; email: string; firstName: string; lastName: string } | null = null;
   userInitials = 'U';
@@ -75,6 +88,33 @@ export class DocumentsComponent implements OnInit {
   ngOnInit(): void {
     this.loadUserProfile();
     this.loadDocuments();
+  }
+
+  @HostListener('document:click', ['$event'])
+  onDocumentClick(ev: MouseEvent): void {
+    if (!this.isCreateTypeMenuOpen) {
+      return;
+    }
+    const root = this.createTypeRoot?.nativeElement;
+    const t = ev.target;
+    if (root && t instanceof Node && !root.contains(t)) {
+      this.isCreateTypeMenuOpen = false;
+    }
+  }
+
+  toggleCreateTypeMenu(event: Event): void {
+    event.stopPropagation();
+    this.isCreateTypeMenuOpen = !this.isCreateTypeMenuOpen;
+  }
+
+  selectCreateDocumentType(value: string, event?: Event): void {
+    event?.stopPropagation();
+    this.newDocument.type = value;
+    this.isCreateTypeMenuOpen = false;
+  }
+
+  getSelectedCreateTypeOption(): { label: string; value: string; iconSrc: string } | undefined {
+    return this.documentTypeOptions.find((o) => o.value === this.newDocument.type);
   }
 
   loadUserProfile(): void {
@@ -95,28 +135,30 @@ export class DocumentsComponent implements OnInit {
   loadDocuments(): void {
     this.loading = true;
     this.errorMessage = '';
-    this.documentService.getDocuments({
-      title: this.titleSearch,
-      type: this.typeSearch,
-      author: this.authorSearch,
-      status: this.statusSearch,
-      fromDate: this.fromDateSearch || undefined,
-      toDate: this.toDateSearch || undefined,
-      archived: this.showArchived,
-      deleted: this.showTrash,
-      page: 0,
-      size: 200
-    }).subscribe({
-      next: (data) => {
-        this.documents = data.items || [];
-        this.totalDocuments = data.totalElements || this.documents.length;
-        this.loading = false;
-      },
-      error: (err) => {
-        this.errorMessage = err?.error?.message || 'Erreur lors du chargement des documents';
-        this.loading = false;
-      }
-    });
+    this.documentService
+      .getDocuments({
+        title: this.titleSearch,
+        type: this.typeSearch,
+        author: this.authorSearch,
+        status: this.statusSearch,
+        fromDate: this.fromDateSearch || undefined,
+        toDate: this.toDateSearch || undefined,
+        archived: this.showArchived,
+        deleted: this.showTrash,
+        page: 0,
+        size: 200
+      })
+      .subscribe({
+        next: (data) => {
+          this.documents = data.items || [];
+          this.totalDocuments = data.totalElements || this.documents.length;
+          this.loading = false;
+        },
+        error: (err) => {
+          this.errorMessage = err?.error?.message || 'Erreur lors du chargement des documents';
+          this.loading = false;
+        }
+      });
   }
 
   createDocument(): void {
@@ -132,6 +174,9 @@ export class DocumentsComponent implements OnInit {
         this.newDocument = { title: '', type: '', author: '' };
         this.selectedNewDocumentFile = null;
         this.showDocxConversionOffer = false;
+        this.showPdfConversionOffer = false;
+        this.showImageConversionOffer = false;
+        this.showExcelConversionOffer = false;
         this.loadDocuments();
       },
       error: (err) => {
@@ -145,18 +190,97 @@ export class DocumentsComponent implements OnInit {
     if (input.files && input.files.length > 0) {
       const file = input.files[0];
       if (!this.isAllowedFileType(file)) {
-        this.errorMessage = 'Formats autorisés: PDF, DOCX, images';
+        this.errorMessage = 'Formats autorisés : PDF, DOC, DOCX, XLS, XLSX, JPG, JPEG, PNG.';
         this.showDocxConversionOffer = false;
+        this.showPdfConversionOffer = false;
+        this.showImageConversionOffer = false;
+        this.showExcelConversionOffer = false;
         return;
       }
       this.errorMessage = '';
       this.selectedNewDocumentFile = file;
       this.showDocxConversionOffer = this.isDocxFile(file);
+      this.showPdfConversionOffer = this.isPdfFile(file);
+      this.showImageConversionOffer = this.isRasterImageFile(file);
+      this.showExcelConversionOffer = this.isExcelFile(file);
+      if (!this.showPdfConversionOffer) {
+        this.pdfTargetFormat = 'DOCX';
+      }
     }
   }
 
   keepDocxWithoutConversion(): void {
     this.showDocxConversionOffer = false;
+  }
+
+  keepPdfWithoutConversion(): void {
+    this.showPdfConversionOffer = false;
+  }
+
+  keepImageWithoutConversion(): void {
+    this.showImageConversionOffer = false;
+  }
+
+  keepExcelWithoutConversion(): void {
+    this.showExcelConversionOffer = false;
+  }
+
+  convertSelectedExcelToPdf(): void {
+    const file = this.selectedNewDocumentFile;
+    if (!file || !this.isExcelFile(file)) {
+      return;
+    }
+    this.convertingToPdf = true;
+    this.errorMessage = '';
+    this.conversionService.convertFile(file, 'PDF').subscribe({
+      next: ({ blob, fileName, contentType }) => {
+        const convertedName = fileName || this.suggestExcelToPdfName(file.name);
+        this.selectedNewDocumentFile = new File([blob], convertedName, { type: contentType || 'application/pdf' });
+        this.newDocument.type = this.detectTypeFromFileName(convertedName);
+        if (!this.newDocument.title?.trim()) {
+          this.newDocument.title = this.fileBaseNameWithoutExtension(convertedName);
+        }
+        this.triggerDownload(blob, convertedName);
+        this.showExcelConversionOffer = false;
+        this.convertingToPdf = false;
+      },
+      error: (e: Error) => {
+        this.errorMessage = e?.message || 'Erreur lors de la conversion du document';
+        this.convertingToPdf = false;
+      }
+    });
+  }
+
+  convertSelectedExcelToDocx(): void {
+    const file = this.selectedNewDocumentFile;
+    if (!file || !this.isExcelFile(file)) {
+      return;
+    }
+    this.convertingToPdf = true;
+    this.errorMessage = '';
+    this.conversionService.convertFile(file, 'DOCX').subscribe({
+      next: ({ blob, fileName, contentType }) => {
+        const convertedName = fileName || this.suggestExcelToDocxName(file.name);
+        this.selectedNewDocumentFile = new File([blob], convertedName, {
+          type: contentType || 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+        });
+        this.newDocument.type = this.detectTypeFromFileName(convertedName);
+        if (!this.newDocument.title?.trim()) {
+          this.newDocument.title = this.fileBaseNameWithoutExtension(convertedName);
+        }
+        this.triggerDownload(blob, convertedName);
+        this.showExcelConversionOffer = false;
+        this.convertingToPdf = false;
+      },
+      error: (e: Error) => {
+        this.errorMessage = e?.message || 'Erreur lors de la conversion du document';
+        this.convertingToPdf = false;
+      }
+    });
+  }
+
+  setPdfTargetFormat(fmt: 'DOCX' | 'XLSX'): void {
+    this.pdfTargetFormat = fmt;
   }
 
   convertSelectedDocxToPdf(): void {
@@ -166,31 +290,174 @@ export class DocumentsComponent implements OnInit {
     }
     this.convertingToPdf = true;
     this.errorMessage = '';
-    this.conversionService.convertDocxUploadToPdf(file).subscribe({
-      next: (blob) => {
-        const pdfName = this.suggestPdfFileName(file.name);
-        this.selectedNewDocumentFile = new File([blob], pdfName, { type: 'application/pdf' });
-        this.newDocument.type = 'PDF';
+    this.conversionService.convertFile(file, 'PDF').subscribe({
+      next: ({ blob, fileName, contentType }) => {
+        const convertedName = fileName || this.suggestPdfFileName(file.name);
+        this.selectedNewDocumentFile = new File([blob], convertedName, { type: contentType || 'application/pdf' });
+        this.newDocument.type = this.detectTypeFromFileName(convertedName);
         if (!this.newDocument.title?.trim()) {
-          this.newDocument.title = this.fileBaseNameWithoutExtension(pdfName);
+          this.newDocument.title = this.fileBaseNameWithoutExtension(convertedName);
         }
+        this.triggerDownload(blob, convertedName);
         this.showDocxConversionOffer = false;
         this.convertingToPdf = false;
       },
       error: (e: Error) => {
-        this.errorMessage = e?.message || 'Erreur lors de la conversion en PDF';
+        this.errorMessage = e?.message || 'Erreur lors de la conversion du document';
         this.convertingToPdf = false;
       }
     });
+  }
+
+  convertSelectedPdf(): void {
+    const file = this.selectedNewDocumentFile;
+    if (!file || !this.isPdfFile(file)) {
+      return;
+    }
+    this.convertingToPdf = true;
+    this.errorMessage = '';
+    this.conversionService.convertFile(file, this.pdfTargetFormat).subscribe({
+      next: ({ blob, fileName, contentType }) => {
+        const convertedName = fileName || this.suggestFileName(file.name, this.pdfTargetFormat);
+        this.selectedNewDocumentFile = new File([blob], convertedName, { type: contentType || 'application/octet-stream' });
+        this.newDocument.type = this.detectTypeFromFileName(convertedName);
+        if (!this.newDocument.title?.trim()) {
+          this.newDocument.title = this.fileBaseNameWithoutExtension(convertedName);
+        }
+        this.triggerDownload(blob, convertedName);
+        this.showPdfConversionOffer = false;
+        this.convertingToPdf = false;
+      },
+      error: (e: Error) => {
+        this.errorMessage = e?.message || 'Erreur lors de la conversion du document';
+        this.convertingToPdf = false;
+      }
+    });
+  }
+
+  convertSelectedImageToPdf(): void {
+    const file = this.selectedNewDocumentFile;
+    if (!file || !this.isRasterImageFile(file)) {
+      return;
+    }
+    this.convertingToPdf = true;
+    this.errorMessage = '';
+    this.conversionService.convertFile(file, 'PDF').subscribe({
+      next: ({ blob, fileName, contentType }) => {
+        const convertedName = fileName || this.suggestImageToPdfName(file.name);
+        this.selectedNewDocumentFile = new File([blob], convertedName, { type: contentType || 'application/pdf' });
+        this.newDocument.type = this.detectTypeFromFileName(convertedName);
+        if (!this.newDocument.title?.trim()) {
+          this.newDocument.title = this.fileBaseNameWithoutExtension(convertedName);
+        }
+        this.triggerDownload(blob, convertedName);
+        this.showImageConversionOffer = false;
+        this.convertingToPdf = false;
+      },
+      error: (e: Error) => {
+        this.errorMessage = e?.message || 'Erreur lors de la conversion du document';
+        this.convertingToPdf = false;
+      }
+    });
+  }
+
+  convertSelectedImageToDocxOcr(): void {
+    const file = this.selectedNewDocumentFile;
+    if (!file || !this.isRasterImageFile(file)) {
+      return;
+    }
+    this.convertingToPdf = true;
+    this.errorMessage = '';
+    this.conversionService.convertFile(file, 'DOCX').subscribe({
+      next: ({ blob, fileName, contentType }) => {
+        const convertedName = fileName || this.suggestImageToDocxName(file.name);
+        this.selectedNewDocumentFile = new File([blob], convertedName, {
+          type: contentType || 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+        });
+        this.newDocument.type = this.detectTypeFromFileName(convertedName);
+        if (!this.newDocument.title?.trim()) {
+          this.newDocument.title = this.fileBaseNameWithoutExtension(convertedName);
+        }
+        this.triggerDownload(blob, convertedName);
+        this.showImageConversionOffer = false;
+        this.convertingToPdf = false;
+      },
+      error: (e: Error) => {
+        this.errorMessage = e?.message || 'Erreur lors de la conversion du document';
+        this.convertingToPdf = false;
+      }
+    });
+  }
+
+  getRasterImageFormatLabel(): string {
+    const n = this.selectedNewDocumentFile?.name?.toLowerCase() || '';
+    if (n.endsWith('.png')) return 'PNG';
+    if (n.endsWith('.jpg') || n.endsWith('.jpeg')) return 'JPEG';
+    return 'Image';
+  }
+
+  getExcelFormatLabel(): string {
+    const n = this.selectedNewDocumentFile?.name?.toLowerCase() || '';
+    if (n.endsWith('.xlsx')) return 'XLSX';
+    if (n.endsWith('.xls')) return 'XLS';
+    return 'Excel';
+  }
+
+  private isExcelFile(file: File): boolean {
+    const n = file.name.toLowerCase();
+    return n.endsWith('.xlsx') || n.endsWith('.xls');
+  }
+
+  private suggestExcelToPdfName(originalName: string): string {
+    const base = originalName.replace(/\.(xlsx|xls)$/i, '');
+    return `${base}.pdf`;
+  }
+
+  private suggestExcelToDocxName(originalName: string): string {
+    const base = originalName.replace(/\.(xlsx|xls)$/i, '');
+    return `${base}.docx`;
   }
 
   private isDocxFile(file: File): boolean {
     return file.name.toLowerCase().endsWith('.docx');
   }
 
+  private isPdfFile(file: File): boolean {
+    return file.name.toLowerCase().endsWith('.pdf');
+  }
+
+  private isRasterImageFile(file: File): boolean {
+    const n = file.name.toLowerCase();
+    return n.endsWith('.png') || n.endsWith('.jpg') || n.endsWith('.jpeg');
+  }
+
   private suggestPdfFileName(originalName: string): string {
     const base = originalName.replace(/\.docx$/i, '');
     return `${base}.pdf`;
+  }
+
+  private suggestFileName(originalName: string, ext: 'DOCX' | 'XLSX'): string {
+    const base = originalName.replace(/\.[^/.]+$/, '');
+    return `${base}.${ext.toLowerCase()}`;
+  }
+
+  private suggestImageToPdfName(originalName: string): string {
+    const base = originalName.replace(/\.[^/.]+$/i, '');
+    return `${base}.pdf`;
+  }
+
+  private suggestImageToDocxName(originalName: string): string {
+    const base = originalName.replace(/\.[^/.]+$/i, '');
+    return `${base}.docx`;
+  }
+
+  private detectTypeFromFileName(fileName: string): string {
+    const lower = fileName.toLowerCase();
+    if (lower.endsWith('.pdf')) return 'PDF';
+    if (lower.endsWith('.docx') || lower.endsWith('.doc')) return 'Word';
+    if (lower.endsWith('.xlsx') || lower.endsWith('.xls')) return 'Excel';
+    if (lower.endsWith('.png') || lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return 'Image';
+    return this.newDocument.type || 'PDF';
   }
 
   private fileBaseNameWithoutExtension(fileName: string): string {
@@ -219,14 +486,20 @@ export class DocumentsComponent implements OnInit {
   openEditDocument(doc: DocumentModel): void {
     this.errorMessage = '';
     this.editingDocumentId = doc.id;
-    this.editDocument = { title: doc.title, type: doc.type, author: doc.author };
+    this.editDocument = {
+      title: doc.title,
+      type: doc.type,
+      author: doc.author,
+      description: doc.description ?? '',
+      contenu: doc.contenu ?? ''
+    };
     this.isEditModalOpen = true;
   }
 
   closeEditDocument(): void {
     this.isEditModalOpen = false;
     this.editingDocumentId = null;
-    this.editDocument = { title: '', type: '', author: '' };
+    this.editDocument = { title: '', type: '', author: '', description: '', contenu: '' };
   }
 
   saveEditDocument(): void {
@@ -287,11 +560,6 @@ export class DocumentsComponent implements OnInit {
 
   get selectedFileTypeIconClass(): string {
     const current = this.fileTypeOptions.find((option) => option.value === this.typeSearch);
-    return current?.iconClass || 'type-icon-all';
-  }
-
-  get selectedCreateTypeIconClass(): string {
-    const current = this.fileTypeOptions.find((option) => option.value === this.newDocument.type);
     return current?.iconClass || 'type-icon-all';
   }
 
@@ -420,7 +688,16 @@ export class DocumentsComponent implements OnInit {
 
   private isAllowedFileType(file: File): boolean {
     const name = file.name.toLowerCase();
-    return name.endsWith('.pdf') || name.endsWith('.docx') || name.endsWith('.png') || name.endsWith('.jpg') || name.endsWith('.jpeg') || name.endsWith('.gif') || name.endsWith('.webp');
+    return (
+      name.endsWith('.pdf') ||
+      name.endsWith('.doc') ||
+      name.endsWith('.docx') ||
+      name.endsWith('.xlsx') ||
+      name.endsWith('.xls') ||
+      name.endsWith('.png') ||
+      name.endsWith('.jpg') ||
+      name.endsWith('.jpeg')
+    );
   }
 
   private triggerDownload(blob: Blob, fileName: string): void {
