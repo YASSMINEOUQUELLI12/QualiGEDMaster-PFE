@@ -1,0 +1,61 @@
+<div class="mm-page-head">
+  <div>
+    <h1 class="mm-page-title">Aspects catalogue</h1>
+    <p class="mm-page-help">Scopes par <code>modelId</code> dans l’URL.</p>
+  </div>
+  <p-button *ngIf="modelId" label="Créer" icon="pi pi-plus" routerLink="/admin/models-manager/aspect-create" [queryParams]="{ modelId }" />
+</div>
+
+<div class="mm-banner err" *ngIf="error">{{ error }}</div>
+
+<div class="mm-toolbar">
+  <label for="aspect-model-id">modelId</label>
+  <p-inputNumber
+    inputId="aspect-model-id"
+    [(ngModel)]="modelId"
+    (ngModelChange)="load()"
+    [allowEmpty]="true"
+    [useGrouping]="false"
+    [format]="false"
+    [showButtons]="true"
+    buttonLayout="horizontal"
+    placeholder="ID"
+    styleClass="mm-input-number-md"
+  />
+  <div class="mm-field-grow">
+    <input type="text" pInputText fluid [(ngModel)]="query" placeholder="recherche…" />
+  </div>
+  <p-button label="Chercher" variant="outlined" icon="pi pi-search" [disabled]="!modelId" (onClick)="load()" />
+</div>
+
+<div class="mm-table-wrap">
+  <p-table [value]="aspectRows" [loading]="loading" styleClass="p-datatable-striped p-datatable-sm" [tableStyle]="{ width: '100%' }">
+    <ng-template pTemplate="header">
+      <tr>
+        <th>Code</th>
+        <th>Nom</th>
+        <th>Propriétés</th>
+      </tr>
+    </ng-template>
+    <ng-template pTemplate="body" let-a>
+      <tr>
+        <td class="mono">{{ a.code }}</td>
+        <td>{{ a.name }}</td>
+        <td>
+          <p-button
+            label="Propriétés"
+            variant="text"
+            size="small"
+            routerLink="/admin/models-manager/property-list"
+            [queryParams]="{ ownerType: 'ASPECT', ownerId: a.id }"
+          />
+        </td>
+      </tr>
+    </ng-template>
+    <ng-template pTemplate="emptymessage">
+      <tr>
+        <td colspan="3" class="mm-muted">{{ aspectEmptyHint }}</td>
+      </tr>
+    </ng-template>
+  </p-table>
+</div>

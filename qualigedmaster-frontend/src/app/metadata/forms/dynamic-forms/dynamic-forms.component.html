@@ -1,0 +1,331 @@
+<div class="dynamic-forms-container">
+  <!-- Header -->
+  <div class="page-header">
+    <div class="header-title">
+      <h1>Formulaires Dynamiques</h1>
+      <p class="subtitle">Générez et prévisualisez des formulaires pour vos types de contenu</p>
+    </div>
+  </div>
+
+  <!-- Alerts -->
+  <div class="alert alert-error" *ngIf="error">
+    {{ error }}
+    <button class="alert-close" (click)="error = ''">&times;</button>
+  </div>
+  <div class="alert alert-success" *ngIf="successMessage">
+    {{ successMessage }}
+    <button class="alert-close" (click)="successMessage = ''">&times;</button>
+  </div>
+
+  <!-- Form Selector -->
+  <div class="selector-card">
+    <h3>Sélection du Type de Contenu</h3>
+    <div class="selector-form">
+      <div class="form-group">
+        <label for="contentType">Type de Contenu</label>
+        <select id="contentType" [(ngModel)]="selectedContentTypeName">
+          <option value="">Sélectionner un type de contenu...</option>
+          <option *ngFor="let ct of contentTypes" [value]="ct.technicalName">
+            {{ ct.displayName }} ({{ ct.technicalName }})
+          </option>
+        </select>
+      </div>
+      <div class="selector-actions">
+        <button class="btn btn-primary" (click)="loadDynamicForm()" [disabled]="!selectedContentTypeName || loading">
+          <span *ngIf="loading" class="spinner-small"></span>
+          Charger le Formulaire
+        </button>
+        <button class="btn btn-secondary" (click)="loadDynamicFormWithAspects()" [disabled]="!selectedContentTypeName || loading">
+          Avec Aspects
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Loading -->
+  <div class="loading-overlay" *ngIf="loading">
+    <div class="spinner"></div>
+    <p>Chargement du formulaire...</p>
+  </div>
+
+  <!-- Dynamic Form Display -->
+  <div class="form-container" *ngIf="!loading && dynamicForm">
+    <!-- Form Header -->
+    <div class="form-header">
+      <div class="form-info">
+        <h2>{{ dynamicForm.displayName || dynamicForm.contentTypeName }}</h2>
+        <p class="form-description">Formulaire généré dynamiquement</p>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-secondary" (click)="togglePreview()">
+          <svg *ngIf="!previewMode" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+            <circle cx="12" cy="12" r="3"></circle>
+          </svg>
+          <svg *ngIf="previewMode" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+            <line x1="1" y1="1" x2="23" y2="23"></line>
+          </svg>
+          {{ previewMode ? 'Mode Édition' : 'Mode Aperçu' }}
+        </button>
+        <button class="btn btn-secondary" (click)="resetForm()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+            <path d="M3 3v5h5"></path>
+          </svg>
+          Réinitialiser
+        </button>
+        <button class="btn btn-primary" (click)="submitForm()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M22 2L11 13"></path>
+            <path d="M22 2l-7 20-4-9-9-4 20-7z"></path>
+          </svg>
+          Soumettre
+        </button>
+      </div>
+    </div>
+
+    <!-- Form Meta -->
+    <div class="form-meta" *ngIf="dynamicForm.submitEndpoint || dynamicForm.updateEndpoint">
+      <div class="meta-item" *ngIf="dynamicForm.submitEndpoint">
+        <span class="meta-label">Endpoint POST:</span>
+        <code>{{ dynamicForm.submitEndpoint }}</code>
+      </div>
+      <div class="meta-item" *ngIf="dynamicForm.updateEndpoint">
+        <span class="meta-label">Endpoint PUT:</span>
+        <code>{{ dynamicForm.updateEndpoint }}</code>
+      </div>
+    </div>
+
+    <!-- Form Content -->
+    <form class="dynamic-form" (ngSubmit)="submitForm()">
+      <!-- Fields without section -->
+      <div class="fields-without-section" *ngIf="getFieldsBySection(undefined).length > 0">
+        <div class="form-fields">
+          <div class="field-wrapper" *ngFor="let field of getFieldsBySection(undefined)">
+            <div class="field-label">
+              <label [for]="field.fieldName">
+                {{ field.label }}
+                <span class="required" *ngIf="field.required">*</span>
+              </label>
+              <span class="field-type-badge">{{ field.dataType }}</span>
+            </div>
+            
+            <!-- Text Input -->
+            <input 
+              *ngIf="field.uiComponent === 'TEXT_INPUT'"
+              type="text"
+              [id]="field.fieldName"
+              [(ngModel)]="formData[field.fieldName]"
+              [name]="field.fieldName"
+              [placeholder]="field.placeholder || ''"
+              [required]="field.required"
+              [disabled]="previewMode"
+              class="form-control">
+            
+            <!-- Textarea -->
+            <textarea 
+              *ngIf="field.uiComponent === 'TEXTAREA'"
+              [id]="field.fieldName"
+              [(ngModel)]="formData[field.fieldName]"
+              [name]="field.fieldName"
+              [placeholder]="field.placeholder || ''"
+              [required]="field.required"
+              [disabled]="previewMode"
+              class="form-control"
+              rows="4"></textarea>
+            
+            <!-- Number Input -->
+            <input 
+              *ngIf="field.uiComponent === 'NUMBER_INPUT'"
+              type="number"
+              [id]="field.fieldName"
+              [(ngModel)]="formData[field.fieldName]"
+              [name]="field.fieldName"
+              [placeholder]="field.placeholder || ''"
+              [required]="field.required"
+              [disabled]="previewMode"
+              class="form-control">
+            
+            <!-- Date Picker -->
+            <input 
+              *ngIf="field.uiComponent === 'DATE_PICKER'"
+              type="date"
+              [id]="field.fieldName"
+              [(ngModel)]="formData[field.fieldName]"
+              [name]="field.fieldName"
+              [required]="field.required"
+              [disabled]="previewMode"
+              class="form-control">
+            
+            <!-- Time Picker -->
+            <input 
+              *ngIf="field.uiComponent === 'TIME_PICKER'"
+              type="time"
+              [id]="field.fieldName"
+              [(ngModel)]="formData[field.fieldName]"
+              [name]="field.fieldName"
+              [required]="field.required"
+              [disabled]="previewMode"
+              class="form-control">
+            
+            <!-- DateTime Picker -->
+            <input 
+              *ngIf="field.uiComponent === 'DATETIME_PICKER'"
+              type="datetime-local"
+              [id]="field.fieldName"
+              [(ngModel)]="formData[field.fieldName]"
+              [name]="field.fieldName"
+              [required]="field.required"
+              [disabled]="previewMode"
+              class="form-control">
+            
+            <!-- Select -->
+            <select 
+              *ngIf="field.uiComponent === 'SELECT'"
+              [id]="field.fieldName"
+              [(ngModel)]="formData[field.fieldName]"
+              [name]="field.fieldName"
+              [required]="field.required"
+              [disabled]="previewMode"
+              class="form-control">
+              <option value="">Sélectionner...</option>
+              <option *ngFor="let opt of field.options" [value]="opt.value">
+                {{ opt.label }}
+              </option>
+            </select>
+            
+            <!-- Checkbox -->
+            <div class="checkbox-wrapper" *ngIf="field.uiComponent === 'CHECKBOX' || field.uiComponent === 'TOGGLE'">
+              <input 
+                type="checkbox"
+                [id]="field.fieldName"
+                [(ngModel)]="formData[field.fieldName]"
+                [name]="field.fieldName"
+                [disabled]="previewMode"
+                class="checkbox-input">
+              <label [for]="field.fieldName" class="checkbox-label">
+                {{ field.helpText || 'Activer' }}
+              </label>
+            </div>
+            
+            <!-- Default text input for unknown components -->
+            <input 
+              *ngIf="!['TEXT_INPUT', 'TEXTAREA', 'NUMBER_INPUT', 'DATE_PICKER', 'TIME_PICKER', 'DATETIME_PICKER', 'SELECT', 'CHECKBOX', 'TOGGLE'].includes(field.uiComponent)"
+              type="text"
+              [id]="field.fieldName"
+              [(ngModel)]="formData[field.fieldName]"
+              [name]="field.fieldName"
+              [placeholder]="field.placeholder || field.uiComponent"
+              [required]="field.required"
+              [disabled]="previewMode"
+              class="form-control">
+            
+            <small class="field-help" *ngIf="field.helpText && !previewMode">{{ field.helpText }}</small>
+            <small class="field-tooltip" *ngIf="field.tooltip && !previewMode">{{ field.tooltip }}</small>
+          </div>
+        </div>
+      </div>
+
+      <!-- Fields by section -->
+      <div class="form-sections" *ngIf="getSections().length > 0">
+        <div class="form-section" *ngFor="let section of getSections()">
+          <h3 class="section-title">{{ section }}</h3>
+          <div class="form-fields">
+            <div class="field-wrapper" *ngFor="let field of getFieldsBySection(section)">
+              <div class="field-label">
+                <label [for]="field.fieldName">
+                  {{ field.label }}
+                  <span class="required" *ngIf="field.required">*</span>
+                </label>
+                <span class="field-type-badge">{{ field.dataType }}</span>
+              </div>
+              
+              <input 
+                *ngIf="field.uiComponent === 'TEXT_INPUT' || field.uiComponent === 'NUMBER_INPUT'"
+                [type]="field.uiComponent === 'NUMBER_INPUT' ? 'number' : 'text'"
+                [id]="field.fieldName"
+                [(ngModel)]="formData[field.fieldName]"
+                [name]="field.fieldName"
+                [placeholder]="field.placeholder || ''"
+                [required]="field.required"
+                [disabled]="previewMode"
+                class="form-control">
+              
+              <textarea 
+                *ngIf="field.uiComponent === 'TEXTAREA'"
+                [id]="field.fieldName"
+                [(ngModel)]="formData[field.fieldName]"
+                [name]="field.fieldName"
+                [placeholder]="field.placeholder || ''"
+                [required]="field.required"
+                [disabled]="previewMode"
+                class="form-control"
+                rows="3"></textarea>
+              
+              <select 
+                *ngIf="field.uiComponent === 'SELECT'"
+                [id]="field.fieldName"
+                [(ngModel)]="formData[field.fieldName]"
+                [name]="field.fieldName"
+                [required]="field.required"
+                [disabled]="previewMode"
+                class="form-control">
+                <option value="">Sélectionner...</option>
+                <option *ngFor="let opt of field.options" [value]="opt.value">
+                  {{ opt.label }}
+                </option>
+              </select>
+              
+              <input 
+                *ngIf="field.uiComponent === 'DATE_PICKER'"
+                type="date"
+                [id]="field.fieldName"
+                [(ngModel)]="formData[field.fieldName]"
+                [name]="field.fieldName"
+                [required]="field.required"
+                [disabled]="previewMode"
+                class="form-control">
+              
+              <div class="checkbox-wrapper" *ngIf="field.uiComponent === 'CHECKBOX' || field.uiComponent === 'TOGGLE'">
+                <input 
+                  type="checkbox"
+                  [id]="field.fieldName"
+                  [(ngModel)]="formData[field.fieldName]"
+                  [name]="field.fieldName"
+                  [disabled]="previewMode"
+                  class="checkbox-input">
+                <label [for]="field.fieldName" class="checkbox-label">
+                  {{ field.helpText || 'Activer' }}
+                </label>
+              </div>
+              
+              <small class="field-help" *ngIf="field.helpText && !previewMode">{{ field.helpText }}</small>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Form Footer -->
+      <div class="form-footer">
+        <div class="form-data-preview" *ngIf="!previewMode">
+          <h4>Données du formulaire</h4>
+          <pre>{{ formData | json }}</pre>
+        </div>
+      </div>
+    </form>
+  </div>
+
+  <!-- Empty State -->
+  <div class="empty-state" *ngIf="!loading && !dynamicForm">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+      <polyline points="14 2 14 8 20 8"></polyline>
+      <line x1="16" y1="13" x2="8" y2="13"></line>
+      <line x1="16" y1="17" x2="8" y2="17"></line>
+      <polyline points="10 9 9 9 8 9"></polyline>
+    </svg>
+    <h3>Aucun formulaire chargé</h3>
+    <p>Sélectionnez un type de contenu pour générer son formulaire dynamique</p>
+  </div>
+</div>

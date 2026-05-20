@@ -1,0 +1,77 @@
+<div class="mm-page-head">
+  <div>
+    <h1 class="mm-page-title">Modèles documentaires</h1>
+    <p class="mm-page-help">
+      Catalogue ECM entièrement dynamique. Étapes : modèle → types → propriétés/aspects/forms/associations, puis activation.
+    </p>
+  </div>
+  <p-button label="+ Nouveau modèle" icon="pi pi-plus" routerLink="/admin/models-manager/model-create" />
+</div>
+
+<div class="mm-banner err" *ngIf="error">{{ error }}</div>
+
+<div class="mm-toolbar">
+  <div class="mm-field-grow">
+    <input type="text" pInputText fluid [(ngModel)]="query" (keyup.enter)="search()" placeholder="Rechercher…" />
+  </div>
+  <p-button label="Rechercher" icon="pi pi-search" [disabled]="loading" (onClick)="search()" />
+  <p-button label="Actualiser" icon="pi pi-refresh" variant="outlined" [disabled]="loading" (onClick)="load()" />
+  <span class="mm-muted">{{ pageHint }}</span>
+</div>
+
+<div class="mm-toolbar">
+  <p-button
+    label="Précédent"
+    icon="pi pi-angle-left"
+    variant="outlined"
+    [disabled]="loading || page === 0"
+    (onClick)="prev()"
+  />
+  <p-button
+    label="Suivant"
+    icon="pi pi-angle-right"
+    iconPos="right"
+    variant="outlined"
+    [disabled]="loading || (page + 1) * size >= total"
+    (onClick)="next()"
+  />
+</div>
+
+<div class="mm-table-wrap">
+  <p-table [value]="rows" [loading]="loading" styleClass="p-datatable-striped p-datatable-sm" [tableStyle]="{ width: '100%' }">
+    <ng-template pTemplate="header">
+      <tr>
+        <th>Code</th>
+        <th>Nom</th>
+        <th>Namespace</th>
+        <th>Statut</th>
+        <th>Actif</th>
+        <th></th>
+      </tr>
+    </ng-template>
+    <ng-template pTemplate="body" let-row>
+      <tr>
+        <td class="mono">{{ row.code }}</td>
+        <td>{{ row.name }}</td>
+        <td><code>{{ row.namespace }}</code></td>
+        <td>{{ row.status }}</td>
+        <td>{{ row.active ? 'Oui' : 'Non' }}</td>
+        <td>
+          <p-button label="Détails" variant="text" size="small" [routerLink]="['/admin/models-manager/model-details', row.id]" />
+          <p-button
+            label="Types"
+            variant="text"
+            size="small"
+            [routerLink]="['/admin/models-manager/type-list']"
+            [queryParams]="{ modelId: row.id }"
+          />
+        </td>
+      </tr>
+    </ng-template>
+    <ng-template pTemplate="emptymessage">
+      <tr>
+        <td colspan="6" class="mm-muted">Aucun modèle.</td>
+      </tr>
+    </ng-template>
+  </p-table>
+</div>

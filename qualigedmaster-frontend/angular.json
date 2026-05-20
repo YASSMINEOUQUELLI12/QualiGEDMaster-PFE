@@ -25,6 +25,7 @@
               "src/assets"
             ],
             "styles": [
+              "node_modules/primeicons/primeicons.css",
               "src/styles.css"
             ],
             "scripts": []
@@ -34,13 +35,13 @@
               "budgets": [
                 {
                   "type": "initial",
-                  "maximumWarning": "500kb",
-                  "maximumError": "1mb"
+                  "maximumWarning": "1.2mb",
+                  "maximumError": "1.5mb"
                 },
                 {
                   "type": "anyComponentStyle",
-                  "maximumWarning": "6kb",
-                  "maximumError": "10kb"
+                  "maximumWarning": "25kb",
+                  "maximumError": "50kb"
                 }
               ],
               "outputHashing": "all"
@@ -60,7 +61,8 @@
           "builder": "@angular-devkit/build-angular:dev-server",
           "configurations": {
             "production": {
-              "buildTarget": "qualigedmaster-frontend:build:production"
+              "buildTarget": "qualigedmaster-frontend:build:production",
+              "proxyConfig": "proxy.conf.js"
             },
             "development": {
               "buildTarget": "qualigedmaster-frontend:build:development",
@@ -89,6 +91,7 @@
               "src/assets"
             ],
             "styles": [
+              "node_modules/primeicons/primeicons.css",
               "src/styles.css"
             ],
             "scripts": []
@@ -96,8 +99,5 @@
         }
       }
     }
-  },
-  "cli": {
-    "analytics": "53a40789-4d1f-4170-b16d-0a76f7cdeafe"
   }
 }

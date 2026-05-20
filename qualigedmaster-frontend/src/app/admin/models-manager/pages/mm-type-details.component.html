@@ -1,0 +1,114 @@
+<div class="mm-page-head">
+  <div>
+    <h1 class="mm-page-title">Type {{ typeRow?.code }}</h1>
+    <p class="mm-page-help">Propriétés héritées et obligatoires consolidées dans le formulaire dynamique.</p>
+  </div>
+  <p-button
+    label="Liste"
+    icon="pi pi-list"
+    variant="outlined"
+    routerLink="/admin/models-manager/type-list"
+    [queryParams]="typeRow ? { modelId: typeRow.modelId } : {}"
+  />
+</div>
+
+<div class="mm-banner err" *ngIf="error">{{ error }}</div>
+
+<ng-container *ngIf="typeRow">
+  <p>{{ typeRow.name }} · modèle {{ typeRow.modelId }} · parent {{ typeRow.parentTypeId ?? '—' }}</p>
+  <div class="mm-toolbar">
+    <p-button
+      label="+ Propriété"
+      icon="pi pi-plus"
+      variant="outlined"
+      routerLink="/admin/models-manager/property-create"
+      [queryParams]="{ ownerType: 'DOCUMENT_TYPE', ownerId: id }"
+    />
+    <p-button label="Contraintes" variant="outlined" routerLink="/admin/models-manager/constraint-list" />
+    <p-button label="Form designer" variant="outlined" icon="pi pi-pencil" routerLink="/admin/models-manager/form-designer" [queryParams]="{ typeId: id }" />
+    <p-button
+      label="Associations"
+      variant="outlined"
+      icon="pi pi-share-alt"
+      routerLink="/admin/models-manager/association-manager"
+      [queryParams]="{ sourceTypeId: id }"
+    />
+    <p-button label="Actualiser" icon="pi pi-refresh" variant="outlined" (onClick)="refresh()" />
+  </div>
+
+  <h3>Propriétés (type)</h3>
+  <div class="mm-table-wrap">
+    <p-table [value]="props" styleClass="p-datatable-striped p-datatable-sm" [tableStyle]="{ width: '100%' }">
+      <ng-template pTemplate="header">
+        <tr>
+          <th>Code</th>
+          <th>Nom</th>
+          <th>Data type</th>
+          <th>Req</th>
+          <th>Search</th>
+          <th>Héritée</th>
+        </tr>
+      </ng-template>
+      <ng-template pTemplate="body" let-p>
+        <tr>
+          <td class="mono">{{ p.code }}</td>
+          <td>{{ p.name }}</td>
+          <td>{{ p.dataType }}</td>
+          <td>{{ p.required ? 'oui' : 'non' }}</td>
+          <td>{{ p.searchable ? 'oui' : 'non' }}</td>
+          <td>{{ p.inherited ? 'oui' : 'non' }}</td>
+        </tr>
+      </ng-template>
+      <ng-template pTemplate="emptymessage">
+        <tr>
+          <td colspan="6" class="mm-muted">Aucune propriété locale/héritée listée pour cette vue.</td>
+        </tr>
+      </ng-template>
+    </p-table>
+  </div>
+
+  <h3 style="margin-top: 1rem">Aspects obligatoires</h3>
+  <div class="mm-toolbar">
+    <label for="type-new-aspect">aspectId</label>
+    <p-inputNumber
+      inputId="type-new-aspect"
+      [(ngModel)]="newAspectId"
+      [allowEmpty]="true"
+      [useGrouping]="false"
+      [format]="false"
+      [showButtons]="true"
+      buttonLayout="horizontal"
+      placeholder="ID aspect"
+      styleClass="mm-input-number-md"
+    />
+    <p-button label="Lier aspect" icon="pi pi-link" (onClick)="addMandatory()" />
+  </div>
+  <div class="mm-table-wrap">
+    <p-table [value]="mand" styleClass="p-datatable-striped p-datatable-sm" [tableStyle]="{ width: '100%' }">
+      <ng-template pTemplate="header">
+        <tr>
+          <th>aspectId</th>
+          <th>Ordre</th>
+          <th></th>
+        </tr>
+      </ng-template>
+      <ng-template pTemplate="body" let-m>
+        <tr>
+          <td>{{ m.aspectId }}</td>
+          <td>{{ m.displayOrder ?? '—' }}</td>
+          <td>
+            <p-button icon="pi pi-times" severity="danger" rounded="true" (onClick)="rmMandatory(m.aspectId)" [attr.aria-label]="'Retirer'" />
+          </td>
+        </tr>
+      </ng-template>
+      <ng-template pTemplate="emptymessage">
+        <tr>
+          <td colspan="3" class="mm-muted">—</td>
+        </tr>
+      </ng-template>
+    </p-table>
+  </div>
+
+  <h3 style="margin-top: 1rem">Dynamic form JSON</h3>
+  <pre class="mm-code-preview">{{ dynamicForm | json }}</pre>
+</ng-container>

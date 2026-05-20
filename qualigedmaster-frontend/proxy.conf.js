@@ -1,9 +1,12 @@
 /**
  * Ordre des entrées : du plus spécifique au plus général (première règle qui matche gagne).
  * Les `context` en fonction évitent les ambiguïtés avec `/api` qui couvre aussi `/api/conversions`.
+ * Order matters: first matching context wins. `/api` must not catch `/api/v1`
+ * (some tooling sorts JSON proxy keys alphabetically, which breaks `/api/v1
  */
-const PROXY_CONFIG = [
+module.exports = [
   {
+
     context: (pathname) => pathname.startsWith('/api/ocr'),
     target: 'http://localhost:8087',
     secure: false,
@@ -52,7 +55,18 @@ const PROXY_CONFIG = [
     logLevel: 'debug',
     proxyTimeout: 900000,
     timeout: 900000,
+=======
+    context: ["/api/v1"],
+    target: "http://localhost:8088",
+    secure: false,
+    changeOrigin: true,
+    logLevel: "debug",
+  },
+  {
+    context: ["/api"],
+    target: "http://localhost:8080",
+    secure: false,
+    changeOrigin: true,
+    logLevel: "debug"
   },
 ];
-
-module.exports = PROXY_CONFIG;

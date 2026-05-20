@@ -1,0 +1,57 @@
+{
+  "version": "1.0.0",
+  "model": {
+    "name": "Exemple contrat",
+    "code": "contractModel",
+    "namespace": "http://qualiged.fr/model/contract/1.0",
+    "description": "Exemple d’export/import — structure indicative",
+    "status": "DRAFT",
+    "active": false
+  },
+  "documentTypes": [
+    {
+      "name": "Document générique",
+      "code": "document",
+      "parentTypeId": null,
+      "creatable": true,
+      "versionable": true
+    },
+    {
+      "name": "Contrat",
+      "code": "contrat",
+      "parentTypeId": null,
+      "creatable": true,
+      "versionable": true
+    }
+  ],
+  "aspects": [
+    {
+      "name": "Auditable",
+      "code": "auditable"
+    }
+  ],
+  "propertiesExample": [
+    {
+      "owner": "DOCUMENT_TYPE",
+      "ownerCode": "contrat",
+      "name": "Numéro de contrat",
+      "code": "contractNumber",
+      "dataType": "text",
+      "required": true,
+      "searchable": true
+    }
+  ],
+  "formConfigExample": {
+    "type": "contrat",
+    "tabs": [{ "id": "main", "title": "Principal" }],
+    "fields": [
+      {
+        "code": "contractNumber",
+        "label": "N° contrat",
+        "dataType": "text",
+        "uiHint": "textbox",
+        "required": true
+      }
+    ]
+  }
+}

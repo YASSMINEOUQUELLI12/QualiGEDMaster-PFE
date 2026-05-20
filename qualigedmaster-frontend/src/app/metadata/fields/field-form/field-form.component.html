@@ -1,0 +1,189 @@
+<div class="field-form-container">
+  <!-- Header -->
+  <div class="page-header">
+    <button class="btn-back" (click)="cancel()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <polyline points="15 18 9 12 15 6"></polyline>
+      </svg>
+      Retour
+    </button>
+    <h1>{{ isEditMode ? 'Modifier le Champ' : 'Nouveau Champ' }}</h1>
+  </div>
+
+  <!-- Loading -->
+  <div class="loading-overlay" *ngIf="loading">
+    <div class="spinner"></div>
+    <p>Chargement...</p>
+  </div>
+
+  <!-- Form -->
+  <form *ngIf="!loading" (ngSubmit)="save()" class="form">
+    <!-- Alerts -->
+    <div class="alert alert-error" *ngIf="error">
+      {{ error }}
+      <button class="alert-close" (click)="error = ''">&times;</button>
+    </div>
+    <div class="alert alert-success" *ngIf="successMessage">
+      {{ successMessage }}
+    </div>
+
+    <div class="form-grid">
+      <!-- Left Column -->
+      <div class="form-section">
+        <h3>Informations de base</h3>
+        
+        <div class="form-group">
+          <label for="contentTypeId">Type de Contenu *</label>
+          <select id="contentTypeId" [(ngModel)]="form.contentTypeId" name="contentTypeId" required>
+            <option [ngValue]="undefined">Sélectionner...</option>
+            <option *ngFor="let ct of contentTypes" [ngValue]="ct.id">
+              {{ ct.displayName }} ({{ ct.technicalName }})
+            </option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="fieldName">Nom Technique *</label>
+          <input 
+            type="text" 
+            id="fieldName" 
+            [(ngModel)]="form.fieldName"
+            name="fieldName"
+            [disabled]="isEditMode"
+            placeholder="e.g., invoice_number"
+            class="form-control">
+          <small class="form-help">Identifiant unique (lettres minuscules, chiffres, underscore)</small>
+        </div>
+
+        <div class="form-group">
+          <label for="label">Label *</label>
+          <input 
+            type="text" 
+            id="label" 
+            [(ngModel)]="form.label"
+            name="label"
+            placeholder="e.g., Numéro de facture"
+            class="form-control">
+        </div>
+
+        <div class="form-group">
+          <label for="placeholder">Placeholder</label>
+          <input 
+            type="text" 
+            id="placeholder" 
+            [(ngModel)]="form.placeholder"
+            name="placeholder"
+            placeholder="Texte d'exemple dans le champ"
+            class="form-control">
+        </div>
+
+        <div class="form-group">
+          <label for="helpText">Texte d'aide</label>
+          <input 
+            type="text" 
+            id="helpText" 
+            [(ngModel)]="form.helpText"
+            name="helpText"
+            placeholder="Aide pour l'utilisateur"
+            class="form-control">
+        </div>
+
+        <div class="form-group">
+          <label for="tooltip">Info-bulle</label>
+          <input 
+            type="text" 
+            id="tooltip" 
+            [(ngModel)]="form.tooltip"
+            name="tooltip"
+            placeholder="Texte au survol"
+            class="form-control">
+        </div>
+      </div>
+
+      <!-- Right Column -->
+      <div class="form-section">
+        <h3>Configuration du champ</h3>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="dataType">Type de Données *</label>
+            <select id="dataType" [(ngModel)]="form.dataType" name="dataType" (ngModelChange)="onDataTypeChange()" required>
+              <option *ngFor="let dt of dataTypes" [ngValue]="dt.value">
+                {{ dt.label }} - {{ dt.description }}
+              </option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="uiComponent">Composant UI *</label>
+            <select id="uiComponent" [(ngModel)]="form.uiComponent" name="uiComponent" required>
+              <option *ngFor="let ui of filteredUIComponents" [ngValue]="ui.value">
+                {{ ui.label }}
+              </option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Options</label>
+          <div class="checkbox-grid">
+            <label class="checkbox-item">
+              <input type="checkbox" [(ngModel)]="form.required" name="required">
+              <span class="checkbox-label">Champ requis</span>
+            </label>
+            <label class="checkbox-item">
+              <input type="checkbox" [(ngModel)]="form.searchable" name="searchable">
+              <span class="checkbox-label">Recherchable</span>
+            </label>
+            <label class="checkbox-item">
+              <input type="checkbox" [(ngModel)]="form.filterable" name="filterable">
+              <span class="checkbox-label">Filtrable</span>
+            </label>
+            <label class="checkbox-item">
+              <input type="checkbox" [(ngModel)]="form.sortable" name="sortable">
+              <span class="checkbox-label">Triable</span>
+            </label>
+            <label class="checkbox-item">
+              <input type="checkbox" [(ngModel)]="form.indexed" name="indexed">
+              <span class="checkbox-label">Indexé</span>
+            </label>
+            <label class="checkbox-item">
+              <input type="checkbox" [(ngModel)]="form.unique" name="unique">
+              <span class="checkbox-label">Valeur unique</span>
+            </label>
+            <label class="checkbox-item">
+              <input type="checkbox" [(ngModel)]="form.readOnly" name="readOnly">
+              <span class="checkbox-label">Lecture seule</span>
+            </label>
+            <label class="checkbox-item">
+              <input type="checkbox" [(ngModel)]="form.hidden" name="hidden">
+              <span class="checkbox-label">Caché</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="defaultValue">Valeur par défaut</label>
+          <input 
+            type="text" 
+            id="defaultValue" 
+            [(ngModel)]="form.defaultValue"
+            name="defaultValue"
+            placeholder="Valeur par défaut (optionnel)"
+            class="form-control">
+        </div>
+      </div>
+    </div>
+
+    <!-- Actions -->
+    <div class="form-actions">
+      <button type="button" class="btn btn-secondary" (click)="cancel()">
+        Annuler
+      </button>
+      <button type="submit" class="btn btn-primary" [disabled]="saving">
+        <span *ngIf="saving" class="spinner-small"></span>
+        {{ saving ? 'Enregistrement...' : (isEditMode ? 'Mettre à jour' : 'Créer') }}
+      </button>
+    </div>
+  </form>
+</div>

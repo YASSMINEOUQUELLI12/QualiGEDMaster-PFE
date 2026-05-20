@@ -1,0 +1,59 @@
+<div class="mm-page-head">
+  <div>
+    <h1 class="mm-page-title">Créer un modèle documentaire</h1>
+    <p class="mm-page-help">Code ASCII unique : lettre puis alphanumérique, <code>_</code> ou <code>-</code>.</p>
+  </div>
+  <p-button label="Liste" icon="pi pi-list" variant="outlined" routerLink="/admin/models-manager/models-list" />
+</div>
+
+<div class="mm-banner err" *ngIf="error">{{ error }}</div>
+
+<form [formGroup]="form" (ngSubmit)="submit()" class="mm-form-stack">
+  <div class="mm-form-grid-three">
+    <div class="mm-field-col">
+      <label for="name">Nom *</label>
+      <input id="name" pInputText fluid formControlName="name" />
+    </div>
+    <div class="mm-field-col">
+      <label for="code">Code *</label>
+      <input id="code" pInputText fluid class="mono" formControlName="code" autocomplete="off" />
+    </div>
+    <div class="mm-field-col">
+      <label for="ns">Namespace *</label>
+      <input id="ns" pInputText fluid formControlName="namespace" placeholder="http://qualiged.fr/model/example/1.0" />
+    </div>
+  </div>
+  <div class="mm-field-col">
+    <label for="desc">Description</label>
+    <textarea id="desc" pTextarea fluid [rows]="3" formControlName="description"></textarea>
+  </div>
+  <div class="mm-form-grid-three">
+    <div class="mm-field-col">
+      <label for="ver">Version</label>
+      <input id="ver" pInputText fluid formControlName="version" />
+    </div>
+    <div class="mm-field-col">
+      <label for="st">Statut *</label>
+      <p-select
+        inputId="st"
+        formControlName="status"
+        [options]="statusOpts"
+        optionLabel="label"
+        optionValue="value"
+        [fluid]="true"
+        placeholder="Statut"
+      />
+    </div>
+    <div class="mm-field-row">
+      <p-checkbox formControlName="active" inputId="active" [binary]="true" />
+      <label for="active" class="inline">Modèle actif</label>
+    </div>
+  </div>
+  <p-button
+    type="submit"
+    label="Enregistrer"
+    icon="pi pi-save"
+    [disabled]="form.invalid || saving"
+    [loading]="saving"
+  />
+</form>

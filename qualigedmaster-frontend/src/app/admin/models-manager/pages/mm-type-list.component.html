@@ -1,0 +1,88 @@
+<div class="mm-page-head">
+  <div>
+    <h1 class="mm-page-title">Types de documents</h1>
+    <p class="mm-page-help">Héritage via <code>parentTypeId</code>. Sélectionnez d’abord un modèle catalogue.</p>
+  </div>
+  <p-button
+    *ngIf="modelId"
+    label="+ Nouveau type"
+    icon="pi pi-plus"
+    routerLink="/admin/models-manager/type-create"
+    [queryParams]="{ modelId }"
+  />
+  <span *ngIf="!modelId" class="mm-muted" title="Choisissez un modèle">+ Nouveau type (choisir modèle)</span>
+</div>
+
+<div class="mm-banner err" *ngIf="error">{{ error }}</div>
+
+<div class="mm-toolbar">
+  <label for="mid">Modèle</label>
+  <p-select
+    inputId="mid"
+    [(ngModel)]="modelId"
+    (ngModelChange)="onModelPick()"
+    [options]="modelSelectOptions"
+    optionLabel="label"
+    optionValue="value"
+    placeholder="— choisir —"
+    styleClass="mm-select-toolbar mm-select-type-list"
+  />
+  <div class="mm-field-grow">
+    <input
+      type="text"
+      pInputText
+      fluid
+      [(ngModel)]="query"
+      [disabled]="!modelId"
+      (keyup.enter)="search()"
+      placeholder="Filtrer…"
+    />
+  </div>
+  <p-button label="Rechercher" variant="outlined" [disabled]="!modelId || loading" (onClick)="search()" />
+  <span class="mm-muted">{{ pageHint }}</span>
+</div>
+
+<div class="mm-toolbar" *ngIf="modelId">
+  <p-button label="Précédent" icon="pi pi-angle-left" variant="outlined" [disabled]="loading || page === 0" (onClick)="prev()" />
+  <p-button
+    label="Suivant"
+    icon="pi pi-angle-right"
+    iconPos="right"
+    variant="outlined"
+    [disabled]="loading || (page + 1) * size >= total"
+    (onClick)="next()"
+  />
+</div>
+
+<div class="mm-table-wrap" *ngIf="modelId">
+  <p-table [value]="rows" [loading]="loading" styleClass="p-datatable-striped p-datatable-sm" [tableStyle]="{ width: '100%' }">
+    <ng-template pTemplate="header">
+      <tr>
+        <th>Code</th>
+        <th>Nom</th>
+        <th>Parent id</th>
+        <th>Cré.</th>
+        <th>Vers.</th>
+        <th></th>
+      </tr>
+    </ng-template>
+    <ng-template pTemplate="body" let-row>
+      <tr>
+        <td class="mono">{{ row.code }}</td>
+        <td>{{ row.name }}</td>
+        <td>{{ row.parentTypeId ?? '—' }}</td>
+        <td>{{ row.creatable ? 'oui' : 'non' }}</td>
+        <td>{{ row.versionable ? 'oui' : 'non' }}</td>
+        <td>
+          <p-button label="Détails" variant="text" size="small" [routerLink]="['/admin/models-manager/type-details', row.id]" />
+        </td>
+      </tr>
+    </ng-template>
+    <ng-template pTemplate="emptymessage">
+      <tr>
+        <td colspan="6" class="mm-muted">Aucun type.</td>
+      </tr>
+    </ng-template>
+  </p-table>
+</div>
+<p class="mm-muted" *ngIf="!modelId">Choisissez un modèle.</p>

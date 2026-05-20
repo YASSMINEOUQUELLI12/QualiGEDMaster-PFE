@@ -1,0 +1,236 @@
+<div class="content-type-detail-container">
+  <!-- Loading -->
+  <div class="loading-overlay" *ngIf="loading">
+    <div class="spinner"></div>
+    <p>Chargement...</p>
+  </div>
+
+  <!-- Error -->
+  <div class="error-banner" *ngIf="error">
+    <p>{{ error }}</p>
+    <button class="btn btn-secondary" (click)="goBack()">Retour</button>
+  </div>
+
+  <!-- Content -->
+  <div *ngIf="!loading && contentType">
+    <!-- Header -->
+    <div class="page-header">
+      <div class="header-left">
+        <button class="btn-back" (click)="goBack()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="15 18 9 12 15 6"></polyline>
+          </svg>
+          Retour
+        </button>
+        <div class="type-badge" [style.background-color]="contentType.color || '#2563eb'">
+          {{ contentType.icon || 'F' }}
+        </div>
+        <div class="header-info">
+          <h1>{{ contentType.displayName }}</h1>
+          <span class="technical-name">{{ contentType.technicalName }}</span>
+        </div>
+      </div>
+      <div class="header-actions">
+        <span class="status-badge" [class.active]="contentType.isActive">
+          {{ contentType.status }}
+        </span>
+        <button class="btn btn-secondary" (click)="goToEdit()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+          </svg>
+          Modifier
+        </button>
+      </div>
+    </div>
+
+    <!-- Tabs -->
+    <div class="tabs">
+      <button [class.active]="activeTab === 'overview'" (click)="setActiveTab('overview')">
+        Aperçu
+      </button>
+      <button [class.active]="activeTab === 'fields'" (click)="setActiveTab('fields')">
+        Champs ({{ fields.length }})
+      </button>
+      <button [class.active]="activeTab === 'aspects'" (click)="setActiveTab('aspects')">
+        Aspects ({{ contentType.aspects?.length || 0 }})
+      </button>
+    </div>
+
+    <!-- Tab Content -->
+    <div class="tab-content">
+      <!-- Overview Tab -->
+      <div *ngIf="activeTab === 'overview'" class="overview-section">
+        <div class="info-card">
+          <h3>Informations générales</h3>
+          <div class="info-grid">
+            <div class="info-item">
+              <label>ID</label>
+              <span>{{ contentType.id }}</span>
+            </div>
+            <div class="info-item">
+              <label>Nom Technique</label>
+              <span class="mono">{{ contentType.technicalName }}</span>
+            </div>
+            <div class="info-item">
+              <label>Nom d'Affichage</label>
+              <span>{{ contentType.displayName }}</span>
+            </div>
+            <div class="info-item">
+              <label>Statut</label>
+              <span class="status-badge" [class.active]="contentType.isActive">
+                {{ contentType.status }}
+              </span>
+            </div>
+            <div class="info-item full-width">
+              <label>Description</label>
+              <span>{{ contentType.description || 'Aucune description' }}</span>
+            </div>
+            <div class="info-item">
+              <label>Modèle</label>
+              <span>{{ contentType.modelTechnicalName || '-' }}</span>
+            </div>
+            <div class="info-item">
+              <label>Ordre d'affichage</label>
+              <span>{{ contentType.displayOrder || 0 }}</span>
+            </div>
+            <div class="info-item" *ngIf="contentType.parentTypeName">
+              <label>Type parent</label>
+              <span class="mono">{{ contentType.parentTypeName }}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="info-card">
+          <h3>Statistiques</h3>
+          <div class="stats-grid">
+            <div class="stat-item">
+              <span class="stat-value">{{ fields.length }}</span>
+              <span class="stat-label">Champs</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-value">{{ contentType.aspects?.length || 0 }}</span>
+              <span class="stat-label">Aspects</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-value">{{ contentType.sections?.length || 0 }}</span>
+              <span class="stat-label">Sections</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="info-card">
+          <h3>Dates</h3>
+          <div class="info-grid">
+            <div class="info-item">
+              <label>Créé le</label>
+              <span>{{ contentType.createdAt | date:'medium' }}</span>
+            </div>
+            <div class="info-item">
+              <label>Mis à jour le</label>
+              <span>{{ contentType.updatedAt | date:'medium' }}</span>
+            </div>
+            <div class="info-item">
+              <label>Créé par</label>
+              <span>{{ contentType.createdBy || '-' }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Fields Tab -->
+      <div *ngIf="activeTab === 'fields'" class="fields-section">
+        <div class="section-header">
+          <h3>Champs du type de contenu</h3>
+          <a [href]="['/metadata/fields/new?contentTypeId=' + contentType.id]" class="btn btn-primary">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="12" y1="5" x2="12" y2="19"></line>
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+            </svg>
+            Ajouter un champ
+          </a>
+        </div>
+
+        <div class="fields-list" *ngIf="fields.length > 0">
+          <div class="field-card" *ngFor="let field of fields">
+            <div class="field-header">
+              <div class="field-icon" [class.required]="field.required">
+                {{ getDataTypeIcon(field.dataType) }}
+              </div>
+              <div class="field-info">
+                <span class="field-label">{{ field.label }}</span>
+                <span class="field-name">{{ field.fieldName }}</span>
+              </div>
+              <div class="field-badges">
+                <span class="type-badge">{{ field.dataType }}</span>
+                <span class="ui-badge">{{ getUIComponentLabel(field.uiComponent) }}</span>
+              </div>
+            </div>
+            <div class="field-details">
+              <div class="detail-row" *ngIf="field.placeholder">
+                <label>Placeholder:</label>
+                <span>{{ field.placeholder }}</span>
+              </div>
+              <div class="detail-row" *ngIf="field.helpText">
+                <label>Aide:</label>
+                <span>{{ field.helpText }}</span>
+              </div>
+              <div class="detail-flags">
+                <span *ngIf="field.required" class="flag required">Requis</span>
+                <span *ngIf="field.searchable" class="flag">Recherchable</span>
+                <span *ngIf="field.filterable" class="flag">Filtrable</span>
+                <span *ngIf="field.sortable" class="flag">Triable</span>
+                <span *ngIf="field.unique" class="flag">Unique</span>
+                <span *ngIf="field.indexed" class="flag">Indexé</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="empty-state" *ngIf="fields.length === 0">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+            <line x1="3" y1="9" x2="21" y2="9"></line>
+            <line x1="9" y1="21" x2="9" y2="9"></line>
+          </svg>
+          <h3>Aucun champ défini</h3>
+          <p>Ce type de contenu n'a pas encore de champs</p>
+        </div>
+      </div>
+
+      <!-- Aspects Tab -->
+      <div *ngIf="activeTab === 'aspects'" class="aspects-section">
+        <div class="section-header">
+          <h3>Aspects associés</h3>
+        </div>
+
+        <div class="aspects-list" *ngIf="contentType.aspects && contentType.aspects.length > 0">
+          <div class="aspect-card" *ngFor="let aspect of contentType.aspects">
+            <div class="aspect-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+                <polyline points="2 17 12 22 22 17"></polyline>
+                <polyline points="2 12 12 17 22 12"></polyline>
+              </svg>
+            </div>
+            <div class="aspect-info">
+              <span class="aspect-name">{{ aspect.displayName || aspect.technicalName || aspect.name }}</span>
+              <span class="aspect-technical mono" *ngIf="aspect.technicalName">{{ aspect.technicalName }}</span>
+              <span class="aspect-description">{{ aspect.description || 'Aucune description' }}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="empty-state" *ngIf="!contentType.aspects || contentType.aspects.length === 0">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+            <polyline points="2 17 12 22 22 17"></polyline>
+            <polyline points="2 12 12 17 22 12"></polyline>
+          </svg>
+          <h3>Aucun aspect associé</h3>
+          <p>Ce type de contenu n'a pas encore d'aspects</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

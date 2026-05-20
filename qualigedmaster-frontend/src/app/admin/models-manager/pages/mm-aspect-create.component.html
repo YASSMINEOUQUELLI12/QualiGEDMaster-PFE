@@ -1,0 +1,32 @@
+<div class="mm-page-head">
+  <div>
+    <h1 class="mm-page-title">Nouvel aspect</h1>
+  </div>
+  <p-button
+    label="Retour"
+    icon="pi pi-arrow-left"
+    variant="outlined"
+    routerLink="/admin/models-manager/aspect-list"
+    [queryParams]="modelId ? { modelId } : {}"
+  />
+</div>
+
+<div class="mm-banner err" *ngIf="error">{{ error }}</div>
+
+<form *ngIf="modelId" class="mm-form-stack" [formGroup]="form" (ngSubmit)="submit()">
+  <div class="mm-form-grid-three">
+    <div class="mm-field-col">
+      <label>Nom</label>
+      <input pInputText fluid formControlName="name" />
+    </div>
+    <div class="mm-field-col">
+      <label>Code</label>
+      <input pInputText fluid class="mono" formControlName="code" />
+    </div>
+  </div>
+  <div class="mm-field-col">
+    <label>Description</label>
+    <textarea pTextarea fluid [rows]="2" formControlName="description"></textarea>
+  </div>
+  <p-button type="submit" label="Créer" icon="pi pi-plus" [disabled]="saving" [loading]="saving" />
+</form>

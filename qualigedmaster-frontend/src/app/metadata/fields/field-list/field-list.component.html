@@ -1,0 +1,143 @@
+<div class="field-list-container">
+  <!-- Header -->
+  <div class="page-header">
+    <div class="header-title">
+      <h1>Metadata Fields</h1>
+      <p class="subtitle">Gérez les champs de métadonnées</p>
+    </div>
+    <button class="btn btn-primary" (click)="goToCreate()">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <line x1="12" y1="5" x2="12" y2="19"></line>
+        <line x1="5" y1="12" x2="19" y2="12"></line>
+      </svg>
+      Nouveau Champ
+    </button>
+  </div>
+
+  <!-- Alerts -->
+  <div class="alert alert-error" *ngIf="error">
+    {{ error }}
+    <button class="alert-close" (click)="error = ''">&times;</button>
+  </div>
+  <div class="alert alert-success" *ngIf="successMessage">
+    {{ successMessage }}
+    <button class="alert-close" (click)="successMessage = ''">&times;</button>
+  </div>
+
+  <!-- Filters -->
+  <div class="filters-section">
+    <div class="filter-group">
+      <label>Type de Contenu</label>
+      <select [(ngModel)]="selectedContentTypeId" (ngModelChange)="filterByContentType()">
+        <option [ngValue]="null">Tous les types</option>
+        <option *ngFor="let ct of contentTypes" [ngValue]="ct.id">
+          {{ ct.displayName }}
+        </option>
+      </select>
+    </div>
+    <div class="search-box">
+      <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="11" cy="11" r="8"></circle>
+        <path d="m21 21-4.35-4.35"></path>
+      </svg>
+      <input 
+        type="text" 
+        [(ngModel)]="searchTerm"
+        (ngModelChange)="search()"
+        placeholder="Rechercher un champ..."
+        class="search-input">
+    </div>
+    <button class="btn btn-secondary" (click)="clearFilter()">
+      Réinitialiser
+    </button>
+  </div>
+
+  <!-- Loading -->
+  <div class="loading-overlay" *ngIf="loading">
+    <div class="spinner"></div>
+    <p>Chargement...</p>
+  </div>
+
+  <!-- Fields Grid -->
+  <div class="fields-grid" *ngIf="!loading">
+    <div class="field-card" *ngFor="let field of filteredFields">
+      <div class="field-header">
+        <div class="field-icon" [class.required]="field.required">
+          {{ getDataTypeIcon(field.dataType) }}
+        </div>
+        <div class="field-main">
+          <div class="field-title">
+            <h3>{{ field.label }}</h3>
+            <span class="field-name">{{ field.fieldName }}</span>
+          </div>
+          <div class="field-badges">
+            <span class="type-badge">{{ field.dataType }}</span>
+            <span class="ui-badge">{{ getUIComponentLabel(field.uiComponent) }}</span>
+          </div>
+        </div>
+      </div>
+      
+        <div class="field-meta">
+        <div class="meta-item" *ngIf="field.contentTypeId">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+          </svg>
+          {{ getContentTypeName(field.contentTypeId) }}
+        </div>
+        <div class="meta-flags">
+          <span *ngIf="field.required" class="flag required">Requis</span>
+          <span *ngIf="field.searchable" class="flag">Recherchable</span>
+          <span *ngIf="field.filterable" class="flag">Filtrable</span>
+          <span *ngIf="field.sortable" class="flag">Triable</span>
+          <span *ngIf="field.unique" class="flag">Unique</span>
+        </div>
+      </div>
+
+      <div class="field-actions">
+        <button class="btn-action btn-edit" (click)="goToEdit(field.id)" title="Modifier">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+          </svg>
+        </button>
+        <button class="btn-action btn-delete" (click)="confirmDelete(field.id)" title="Supprimer">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="3 6 5 6 21 6"></polyline>
+            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Empty State -->
+    <div class="empty-state" *ngIf="filteredFields.length === 0">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+        <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+        <line x1="3" y1="9" x2="21" y2="9"></line>
+        <line x1="9" y1="21" x2="9" y2="9"></line>
+      </svg>
+      <h3>Aucun champ trouvé</h3>
+      <p *ngIf="searchTerm || selectedContentTypeId">Essayez de modifier vos filtres</p>
+      <p *ngIf="!searchTerm && !selectedContentTypeId">Commencez par créer votre premier champ</p>
+      <button class="btn btn-primary" (click)="goToCreate()">Créer un Champ</button>
+    </div>
+  </div>
+
+  <!-- Delete Confirmation Modal -->
+  <div class="modal-overlay" *ngIf="deleteId" (click)="cancelDelete()">
+    <div class="modal" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h3>Confirmer la suppression</h3>
+        <button class="modal-close" (click)="cancelDelete()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p>Êtes-vous sûr de vouloir supprimer ce champ ?</p>
+        <p class="warning-text">Cette action est irréversible.</p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" (click)="cancelDelete()">Annuler</button>
+        <button class="btn btn-danger" (click)="deleteField()">Supprimer</button>
+      </div>
+    </div>
+  </div>
+</div>

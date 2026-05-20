@@ -7,6 +7,7 @@ spring:
       max-request-size: 50MB
 
 server:
+
   port: 8088
 
 minio:
@@ -21,3 +22,6 @@ management:
     web:
       exposure:
         include: health,info
+=======
+  # 8090 : évite le conflit avec conversion-service (8086) dans Docker Compose
+  port: 8090

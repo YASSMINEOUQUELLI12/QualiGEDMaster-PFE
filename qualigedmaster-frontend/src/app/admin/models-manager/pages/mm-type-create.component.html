@@ -1,0 +1,61 @@
+<div class="mm-page-head">
+  <div>
+    <h1 class="mm-page-title">Créer un type</h1>
+    <p class="mm-page-help">Paramètre requis : <code>modelId</code> dans l’URL.</p>
+  </div>
+  <p-button
+    label="Liste"
+    icon="pi pi-list"
+    variant="outlined"
+    routerLink="/admin/models-manager/type-list"
+    [queryParams]="modelId ? { modelId } : {}"
+  />
+</div>
+
+<div class="mm-banner err" *ngIf="error">{{ error }}</div>
+
+<form *ngIf="modelId" class="mm-form-stack" [formGroup]="form" (ngSubmit)="submit()">
+  <div class="mm-form-grid-three">
+    <div class="mm-field-col">
+      <label>Nom *</label>
+      <input pInputText fluid formControlName="name" />
+    </div>
+    <div class="mm-field-col">
+      <label>Code *</label>
+      <input pInputText fluid class="mono" formControlName="code" />
+    </div>
+    <div class="mm-field-col">
+      <label for="parent-type-id">parentTypeId</label>
+      <p-inputNumber
+        inputId="parent-type-id"
+        formControlName="parentTypeId"
+        [allowEmpty]="true"
+        [useGrouping]="false"
+        [format]="false"
+        [showButtons]="true"
+        buttonLayout="horizontal"
+        [fluid]="true"
+        placeholder="optionnel"
+      />
+    </div>
+  </div>
+  <div class="mm-field-col">
+    <label>Description</label>
+    <textarea pTextarea fluid [rows]="2" formControlName="description"></textarea>
+  </div>
+  <div class="mm-field-row mm-field-row-checks">
+    <span class="mm-check-pair">
+      <p-checkbox formControlName="creatable" inputId="cr" [binary]="true" />
+      <label for="cr">Créable</label>
+    </span>
+    <span class="mm-check-pair">
+      <p-checkbox formControlName="archiveable" inputId="ar" [binary]="true" />
+      <label for="ar">Archivable</label>
+    </span>
+    <span class="mm-check-pair">
+      <p-checkbox formControlName="versionable" inputId="vr" [binary]="true" />
+      <label for="vr">Versionnable</label>
+    </span>
+  </div>
+  <p-button type="submit" label="Enregistrer" icon="pi pi-save" [disabled]="saving" [loading]="saving" />
+</form>
