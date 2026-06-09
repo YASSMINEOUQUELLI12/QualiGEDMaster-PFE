@@ -1,0 +1,18 @@
+<div class="metadata-layout">
+  <header class="metadata-layout__header">
+    <div>
+      <h1 class="metadata-layout__title">Module Métadonnées</h1>
+      <p class="metadata-layout__subtitle">Administration des types de contenu, champs et formulaires</p>
+    </div>
+    <nav class="metadata-layout__nav" aria-label="Navigation métadonnées">
+      <a routerLink="/metadata/content-types" routerLinkActive="is-active" class="metadata-layout__link">Types de contenu</a>
+      <a routerLink="/metadata/fields" routerLinkActive="is-active" class="metadata-layout__link">Champs</a>
+      <a routerLink="/metadata/forms" routerLinkActive="is-active" class="metadata-layout__link">Formulaires</a>
+      <a routerLink="/admin/models-manager/models-list" class="metadata-layout__link metadata-layout__link--secondary">Models Manager</a>
+      <a routerLink="/documents" class="metadata-layout__link metadata-layout__link--secondary">← Documents</a>
+    </nav>
+  </header>
+  <main class="metadata-layout__main">
+    <router-outlet></router-outlet>
+  </main>
+</div>

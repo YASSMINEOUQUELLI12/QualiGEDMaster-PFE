@@ -266,6 +266,46 @@ public class DocumentServiceImpl implements DocumentService {
     }
 
     @Override
+    public DocumentResponse restoreVersionAsCurrent(Long userId, Long id, Long versionId) {
+        Document document = getOwnedDocument(userId, id);
+        DocumentVersion sourceVersion = document.getVersions().stream()
+                .filter(v -> versionId.equals(v.getId()))
+                .findFirst()
+                .orElseThrow(() -> new NotFoundException("Version introuvable"));
+
+        int currentVersionNumber = document.getCurrentVersion() != null ? document.getCurrentVersion() : 0;
+        if (sourceVersion.getVersionNumber().equals(currentVersionNumber)) {
+            throw new IllegalArgumentException("Cette version est déjà la version courante");
+        }
+
+        Resource resource = loadStoredResource(sourceVersion.getStoredPath(), sourceVersion.getFileName());
+        byte[] bytes = readResourceBytes(resource);
+        int nextVersion = currentVersionNumber + 1;
+        String storedPath = persistBytes(userId, id, nextVersion, bytes, sourceVersion.getFileName());
+
+        DocumentVersion restoredVersion = DocumentVersion.builder()
+                .document(document)
+                .versionNumber(nextVersion)
+                .fileName(sourceVersion.getFileName())
+                .author(document.getAuthor())
+                .storedPath(storedPath)
+                .uploadedAt(LocalDateTime.now())
+                .versionOrigin(VersionOrigin.RESTORED)
+                .derivedFromVersionNumber(sourceVersion.getVersionNumber())
+                .build();
+
+        document.getVersions().add(restoredVersion);
+        document.setCurrentVersion(nextVersion);
+        document.setCurrentFileName(restoredVersion.getFileName());
+        document.setCurrentStoredPath(storedPath);
+
+        Document saved = documentRepository.save(document);
+        log.info("[Version] restore-current — docId={}, from v{} → new v{}", id,
+                sourceVersion.getVersionNumber(), nextVersion);
+        return toResponse(saved);
+    }
+
+    @Override
     public DocumentResponse changeStatus(Long userId, Long id, DocumentStatusUpdateRequest request) {
         Document document = getOwnedDocument(userId, id);
         DocumentStatus newStatus = request.getStatut();
@@ -333,6 +373,43 @@ public class DocumentServiceImpl implements DocumentService {
                     .orElseThrow(() -> new NotFoundException("Document non trouvé"));
         }
         return getOwnedDocument(userId, id);
+    }
+
+    private byte[] readResourceBytes(Resource resource) {
+        try {
+            if (resource instanceof NamedByteArrayResource named) {
+                return named.getByteArray();
+            }
+            if (resource instanceof ByteArrayResource byteResource) {
+                return byteResource.getByteArray();
+            }
+            try (var in = resource.getInputStream()) {
+                return in.readAllBytes();
+            }
+        } catch (IOException e) {
+            throw new RuntimeException("Impossible de lire le fichier source pour la restauration", e);
+        }
+    }
+
+    private String persistBytes(Long userId, Long documentId, Integer version, byte[] bytes, String fileName) {
+        if (bytes == null || bytes.length == 0) {
+            throw new IllegalArgumentException("Le fichier source est vide");
+        }
+        if (storageServiceClient.isEnabled()) {
+            try {
+                String objectName = storageServiceClient.uploadBytes(bytes, fileName);
+                return StorageServiceClient.STORED_PATH_PREFIX + objectName;
+            } catch (RuntimeException e) {
+                log.warn("[Version] MinIO indisponible pour restauration, repli local: {}", e.getMessage());
+            }
+        }
+        Path targetPath = buildTargetPath(userId, documentId, version, fileName);
+        try {
+            Files.write(targetPath, bytes, StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException e) {
+            throw new RuntimeException("Erreur lors de l'enregistrement du fichier restauré", e);
+        }
+        return targetPath.toString();
     }
 
     private String persistMultipartFile(Long userId, Long documentId, Integer version, MultipartFile file, String fileName) {
@@ -453,6 +530,7 @@ public class DocumentServiceImpl implements DocumentService {
                         .id(v.getId())
                         .versionNumber(v.getVersionNumber())
                         .fileName(v.getFileName())
+                        .author(v.getAuthor())
                         .uploadedAt(v.getUploadedAt())
                         .versionOrigin(v.getVersionOrigin())
                         .conversionTargetFormat(v.getConversionTargetFormat())

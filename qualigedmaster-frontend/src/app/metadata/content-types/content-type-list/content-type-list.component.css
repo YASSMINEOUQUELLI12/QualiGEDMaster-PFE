@@ -1,7 +1,24 @@
+:host {
+  display: block;
+  position: relative;
+  z-index: 1;
+  min-height: 100vh;
+}
+
+.metadata-page {
+  min-height: 100vh;
+  padding: 24px;
+  box-sizing: border-box;
+}
+
 .content-type-list-container {
   padding: 24px;
   max-width: 1400px;
   margin: 0 auto;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid rgba(93, 64, 55, 0.12);
+  box-shadow: 0 8px 24px rgba(93, 64, 55, 0.08);
 }
 
 /* Header */

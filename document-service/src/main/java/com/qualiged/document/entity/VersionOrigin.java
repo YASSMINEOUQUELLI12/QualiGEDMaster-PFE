@@ -6,5 +6,6 @@ package com.qualiged.document.entity;
 public enum VersionOrigin {
     INITIAL,
     REPLACEMENT,
-    CONVERSION
+    CONVERSION,
+    RESTORED
 }

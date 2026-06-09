@@ -3,7 +3,14 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { Router } from '@angular/router';
-import { DocumentDownloadResult, DocumentModel, DocumentService, DocumentStatus } from '../services/document.service';
+import {
+  DocumentDownloadResult,
+  DocumentModel,
+  DocumentService,
+  DocumentStatus,
+  DocumentVersion,
+  VersionOrigin
+} from '../services/document.service';
 import { AuthService } from '../services/auth.service';
 import { ConversionService } from '../services/conversion.service';
 import { AiSummaryService } from '../services/ai-summary.service';
@@ -20,13 +27,39 @@ import {
 } from './document-conversion-options';
 
 type ConsultPreviewKind = 'loading' | 'pdf' | 'image' | 'unsupported' | 'no-file' | 'error';
+type ConsultPanelMode = 'preview' | 'history' | 'compare';
+type CompareContentStatus = 'loading' | 'identical' | 'different' | 'same-version' | 'unavailable';
+
+interface CompareSidePreview {
+  kind: ConsultPreviewKind;
+  error: string;
+  fileName: string;
+  safeUrl: SafeResourceUrl | null;
+  objectUrl: string | null;
+  fileSizeBytes: number;
+  contentHash: string | null;
+}
+
+interface VersionCompareField {
+  key: string;
+  label: string;
+  valueA: string;
+  valueB: string;
+  differs: boolean;
+}
 
 @Component({
   selector: 'app-documents',
   standalone: true,
   imports: [CommonModule, FormsModule, ActionTooltipDirective],
   templateUrl: './documents.component.html',
-  styleUrls: ['./documents-page.css', './edit-document-modal.css', './convert-document-modal.css', './ai-summary-modal.css']
+  styleUrls: [
+    './documents-page.css',
+    './document-versions.css',
+    './edit-document-modal.css',
+    './convert-document-modal.css',
+    './ai-summary-modal.css'
+  ]
 })
 export class DocumentsComponent implements OnInit, OnDestroy {
   documents: DocumentModel[] = [];
@@ -53,6 +86,24 @@ export class DocumentsComponent implements OnInit, OnDestroy {
   consultPreviewVersionId: number | null = null;
   consultPreviewSafeUrl: SafeResourceUrl | null = null;
   consultPreviewObjectUrl: string | null = null;
+  consultPanelMode: ConsultPanelMode = 'preview';
+  versionUploading = false;
+  versionUploadError = '';
+  compareVersionAId: number | null = null;
+  compareVersionBId: number | null = null;
+  compareSideA: CompareSidePreview = this.emptyCompareSide();
+  compareSideB: CompareSidePreview = this.emptyCompareSide();
+  compareLoading = false;
+  compareContentStatus: CompareContentStatus = 'loading';
+  compareDiffs: VersionCompareField[] = [];
+  private comparePendingLoads = 0;
+  private compareLoadGeneration = 0;
+  versionFileSizes: Record<number, number> = {};
+  isRestoreConfirmOpen = false;
+  restoreTargetVersion: DocumentVersion | null = null;
+  restoreInProgress = false;
+  selectedEditVersionFile: File | null = null;
+  editVersionUploading = false;
 
   isEditModalOpen = false;
   editingDocumentId: number | null = null;
@@ -120,6 +171,8 @@ export class DocumentsComponent implements OnInit, OnDestroy {
   /** Menu « Type » modale modifier document. */
   isEditTypeMenuOpen = false;
   @ViewChild('editTypeRoot') editTypeRoot?: ElementRef<HTMLElement>;
+  @ViewChild('versionUploadInput') versionUploadInput?: ElementRef<HTMLInputElement>;
+  @ViewChild('editVersionUploadInput') editVersionUploadInput?: ElementRef<HTMLInputElement>;
 
   currentUser: { userId: number; email: string; firstName: string; lastName: string } | null = null;
   userInitials = 'U';
@@ -141,6 +194,7 @@ export class DocumentsComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.revokeConsultPreview();
+    this.revokeComparePreviews();
   }
 
   ngOnInit(): void {
@@ -750,6 +804,10 @@ export class DocumentsComponent implements OnInit, OnDestroy {
       next: (d) => {
         this.consultedDocument = d;
         this.consultPreviewVersionId = null;
+        this.consultPanelMode = 'preview';
+        this.versionUploadError = '';
+        this.versionFileSizes = {};
+        this.revokeComparePreviews();
         this.isConsultModalOpen = true;
         this.loadConsultPreview();
       },
@@ -762,7 +820,741 @@ export class DocumentsComponent implements OnInit, OnDestroy {
   closeConsultDocument(): void {
     this.isConsultModalOpen = false;
     this.consultedDocument = null;
+    this.consultPanelMode = 'preview';
+    this.versionUploadError = '';
+    this.closeRestoreConfirm();
     this.revokeConsultPreview();
+    this.revokeComparePreviews();
+  }
+
+  setConsultPanelMode(mode: ConsultPanelMode): void {
+    if (mode === this.consultPanelMode) {
+      return;
+    }
+    const previous = this.consultPanelMode;
+    this.consultPanelMode = mode;
+    if (previous === 'preview') {
+      this.revokeConsultPreviewUrls();
+    }
+    if (mode === 'history') {
+      this.loadHistoryVersionSizes();
+    }
+    if (mode === 'compare') {
+      this.initCompareSelection();
+      this.runComparePreviews();
+      return;
+    }
+    this.revokeComparePreviews();
+    if (mode === 'preview' && !this.consultPreviewObjectUrl) {
+      const version = this.consultedDocument?.versions?.find((v) => v.id === this.consultPreviewVersionId);
+      this.loadConsultPreview(
+        this.consultPreviewVersionId ?? undefined,
+        version?.fileName || this.consultPreviewFileName || undefined
+      );
+    }
+  }
+
+  getSortedConsultVersions(): DocumentVersion[] {
+    const versions = this.consultedDocument?.versions;
+    if (!versions?.length) {
+      return [];
+    }
+    return [...versions].sort((a, b) => b.versionNumber - a.versionNumber);
+  }
+
+  canCompareConsultVersions(): boolean {
+    return (this.consultedDocument?.versions?.length ?? 0) >= 2;
+  }
+
+  getVersionCount(): number {
+    return this.consultedDocument?.versions?.length ?? 0;
+  }
+
+  getModificationCount(): number {
+    return Math.max(0, this.getVersionCount() - 1);
+  }
+
+  getCurrentVersion(): DocumentVersion | null {
+    const doc = this.consultedDocument;
+    if (!doc?.versions?.length) {
+      return null;
+    }
+    return doc.versions.find((v) => v.versionNumber === doc.currentVersion) ?? doc.versions[doc.versions.length - 1];
+  }
+
+  getCurrentVersionAuthor(): string {
+    return this.getCurrentVersion()?.author || this.consultedDocument?.author || '—';
+  }
+
+  getCurrentVersionOriginLabel(): string {
+    const current = this.getCurrentVersion();
+    return current ? this.versionOriginBadgeLabel(current) : '—';
+  }
+
+  getLastActivityLabel(): string {
+    const sorted = this.getSortedConsultVersions();
+    if (!sorted.length) {
+      return '—';
+    }
+    const latest = sorted[0];
+    const uploaded = new Date(latest.uploadedAt);
+    const now = new Date();
+    const sameDay =
+      uploaded.getFullYear() === now.getFullYear() &&
+      uploaded.getMonth() === now.getMonth() &&
+      uploaded.getDate() === now.getDate();
+    if (sameDay) {
+      return "Dernière activité aujourd'hui";
+    }
+    const yesterday = new Date(now);
+    yesterday.setDate(now.getDate() - 1);
+    const isYesterday =
+      uploaded.getFullYear() === yesterday.getFullYear() &&
+      uploaded.getMonth() === yesterday.getMonth() &&
+      uploaded.getDate() === yesterday.getDate();
+    if (isYesterday) {
+      return 'Dernière activité hier';
+    }
+    return `Dernière activité le ${this.formatVersionDate(latest.uploadedAt)}`;
+  }
+
+  versionOriginBadgeLabel(version: DocumentVersion): string {
+    switch (version.versionOrigin) {
+      case 'INITIAL':
+        return 'Initiale';
+      case 'CONVERSION':
+        return 'Conversion';
+      case 'REPLACEMENT':
+        return 'Remplacement';
+      case 'RESTORED':
+        return 'Restauration';
+      default:
+        return 'Modification';
+    }
+  }
+
+  versionOriginBadgeClass(version: DocumentVersion): string {
+    switch (version.versionOrigin) {
+      case 'INITIAL':
+        return 'vv-pill--initial';
+      case 'CONVERSION':
+        return 'vv-pill--conversion';
+      case 'REPLACEMENT':
+        return 'vv-pill--replacement';
+      case 'RESTORED':
+        return 'vv-pill--restored';
+      default:
+        return 'vv-pill--default';
+    }
+  }
+
+  getVersionFileExtension(version: DocumentVersion): string {
+    const name = version.fileName || '';
+    const dot = name.lastIndexOf('.');
+    if (dot > 0) {
+      return name.slice(dot + 1).toUpperCase();
+    }
+    return (this.consultedDocument?.type || 'FICHIER').toUpperCase();
+  }
+
+  getVersionDisplaySize(version: DocumentVersion): string {
+    const size = this.versionFileSizes[version.id];
+    return size ? this.formatFileSize(size) : '…';
+  }
+
+  compareWithVersion(version: DocumentVersion): void {
+    const current = this.getCurrentVersion();
+    if (!current || !this.canCompareConsultVersions()) {
+      return;
+    }
+    if (current.id === version.id) {
+      const other = this.getSortedConsultVersions().find((v) => v.id !== version.id);
+      if (!other) {
+        return;
+      }
+      this.compareVersionAId = other.id;
+      this.compareVersionBId = version.id;
+    } else {
+      this.compareVersionAId = version.versionNumber < current.versionNumber ? version.id : current.id;
+      this.compareVersionBId = version.versionNumber < current.versionNumber ? current.id : version.id;
+    }
+    if (this.consultPanelMode !== 'compare') {
+      const previous = this.consultPanelMode;
+      this.consultPanelMode = 'compare';
+      if (previous === 'preview') {
+        this.revokeConsultPreviewUrls();
+      }
+      this.runComparePreviews();
+      return;
+    }
+    this.onCompareVersionChange();
+  }
+
+  private loadHistoryVersionSizes(): void {
+    const doc = this.consultedDocument;
+    if (!doc?.versions?.length) {
+      return;
+    }
+    for (const version of doc.versions) {
+      if (this.versionFileSizes[version.id] != null) {
+        continue;
+      }
+      this.documentService.downloadVersion(doc.id, version.id).subscribe({
+        next: (blob) => {
+          this.versionFileSizes[version.id] = blob.size;
+          this.cdr.markForCheck();
+        }
+      });
+    }
+  }
+
+  isCurrentConsultVersion(version: DocumentVersion): boolean {
+    return this.consultedDocument?.currentVersion === version.versionNumber;
+  }
+
+  versionOriginLabel(origin?: VersionOrigin | null): string {
+    switch (origin) {
+      case 'INITIAL':
+        return 'Création initiale';
+      case 'REPLACEMENT':
+        return 'Remplacement';
+      case 'CONVERSION':
+        return 'Conversion';
+      case 'RESTORED':
+        return 'Restauration';
+      default:
+        return 'Modification';
+    }
+  }
+
+  versionModificationLabel(version: DocumentVersion): string {
+    if (version.versionOrigin === 'CONVERSION' && version.conversionTargetFormat) {
+      return `Conversion vers ${version.conversionTargetFormat}`;
+    }
+    if (version.versionOrigin === 'RESTORED' && version.derivedFromVersionNumber != null) {
+      return `Restauration depuis v${version.derivedFromVersionNumber}`;
+    }
+    return this.versionOriginLabel(version.versionOrigin);
+  }
+
+  formatVersionDate(iso: string): string {
+    if (!iso) {
+      return '—';
+    }
+    try {
+      return new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
+    } catch {
+      return iso;
+    }
+  }
+
+  refreshConsultedDocument(): void {
+    const doc = this.consultedDocument;
+    if (!doc) {
+      return;
+    }
+    this.documentService.getDocument(doc.id).subscribe({
+      next: (updated) => {
+        this.consultedDocument = updated;
+        this.loadDocuments();
+        this.cdr.markForCheck();
+      },
+      error: (err) => {
+        this.errorMessage = err?.error?.message || 'Erreur lors du rechargement du document';
+      }
+    });
+  }
+
+  openRestoreConfirm(version: DocumentVersion): void {
+    if (!this.consultedDocument || this.isCurrentConsultVersion(version)) {
+      return;
+    }
+    this.restoreTargetVersion = version;
+    this.isRestoreConfirmOpen = true;
+  }
+
+  closeRestoreConfirm(): void {
+    this.isRestoreConfirmOpen = false;
+    this.restoreTargetVersion = null;
+    this.restoreInProgress = false;
+  }
+
+  confirmRestoreVersion(): void {
+    const doc = this.consultedDocument;
+    const version = this.restoreTargetVersion;
+    if (!doc || !version || this.restoreInProgress) {
+      return;
+    }
+    this.restoreInProgress = true;
+    this.documentService.restoreVersionAsCurrent(doc.id, version.id).subscribe({
+      next: (updated) => {
+        this.consultedDocument = updated;
+        this.consultPreviewVersionId = null;
+        this.successMessage = `Version v${version.versionNumber} restaurée — nouvelle entrée v${updated.currentVersion} créée dans l’historique.`;
+        this.closeRestoreConfirm();
+        if (this.consultPanelMode === 'preview') {
+          this.loadConsultPreview();
+        } else if (this.consultPanelMode === 'compare') {
+          this.initCompareSelection();
+          this.runComparePreviews();
+        }
+        this.loadDocuments();
+      },
+      error: (err) => {
+        this.restoreInProgress = false;
+        this.errorMessage = err?.error?.message || 'Impossible de restaurer cette version';
+      }
+    });
+  }
+
+  restoreConsultVersion(version: DocumentVersion): void {
+    this.openRestoreConfirm(version);
+  }
+
+  downloadConsultVersion(version: DocumentVersion): void {
+    const doc = this.consultedDocument;
+    if (!doc) {
+      return;
+    }
+    this.documentService.downloadVersion(doc.id, version.id).subscribe({
+      next: (blob) => this.triggerDownload(blob, version.fileName),
+      error: (err) => {
+        this.errorMessage = err?.message || 'Erreur lors du téléchargement';
+      }
+    });
+  }
+
+  triggerVersionUploadInput(): void {
+    this.versionUploadInput?.nativeElement.click();
+  }
+
+  onVersionUploadSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (file) {
+      this.uploadNewVersion(file);
+    }
+  }
+
+  uploadNewVersion(file: File): void {
+    const doc = this.consultedDocument;
+    if (!doc || this.versionUploading) {
+      return;
+    }
+    this.versionUploading = true;
+    this.versionUploadError = '';
+    this.documentService.uploadDocument(doc.id, file).subscribe({
+      next: (updated) => {
+        this.versionUploading = false;
+        this.consultedDocument = updated;
+        this.consultPreviewVersionId = null;
+        this.successMessage = `Nouvelle version ajoutée (v${updated.currentVersion}).`;
+        if (this.consultPanelMode === 'preview') {
+          this.loadConsultPreview();
+        } else if (this.consultPanelMode === 'compare' && this.canCompareConsultVersions()) {
+          this.initCompareSelection();
+          this.runComparePreviews();
+        }
+        this.loadDocuments();
+      },
+      error: (err) => {
+        this.versionUploading = false;
+        this.versionUploadError = err?.error?.message || 'Erreur lors de l’upload de la version';
+      }
+    });
+  }
+
+  triggerEditVersionUploadInput(): void {
+    this.editVersionUploadInput?.nativeElement.click();
+  }
+
+  onEditVersionFileSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) {
+      this.selectedEditVersionFile = null;
+      return;
+    }
+    this.selectedEditVersionFile = file;
+  }
+
+  uploadEditVersion(): void {
+    if (this.editingDocumentId == null || !this.selectedEditVersionFile || this.editVersionUploading) {
+      return;
+    }
+    this.editVersionUploading = true;
+    this.errorMessage = '';
+    this.documentService.uploadDocument(this.editingDocumentId, this.selectedEditVersionFile).subscribe({
+      next: () => {
+        this.editVersionUploading = false;
+        this.selectedEditVersionFile = null;
+        this.successMessage = 'Nouvelle version du document ajoutée.';
+        this.loadDocuments();
+      },
+      error: (err) => {
+        this.editVersionUploading = false;
+        this.errorMessage = err?.error?.message || 'Erreur lors de l’upload de la version';
+      }
+    });
+  }
+
+  onCompareVersionChange(): void {
+    this.runComparePreviews();
+  }
+
+  swapCompareVersions(): void {
+    const a = this.compareVersionAId;
+    const b = this.compareVersionBId;
+    this.compareVersionAId = b;
+    this.compareVersionBId = a;
+    this.onCompareVersionChange();
+  }
+
+  getCompareVersionA(): DocumentVersion | null {
+    return this.consultedDocument?.versions?.find((v) => v.id === this.compareVersionAId) ?? null;
+  }
+
+  getCompareVersionB(): DocumentVersion | null {
+    return this.consultedDocument?.versions?.find((v) => v.id === this.compareVersionBId) ?? null;
+  }
+
+  get compareDiffCount(): number {
+    return this.compareDiffs.filter((field) => field.differs).length;
+  }
+
+  compareContentStatusLabel(): string {
+    switch (this.compareContentStatus) {
+      case 'identical':
+        return 'Contenu identique';
+      case 'different':
+        return 'Contenu différent';
+      case 'same-version':
+        return 'Même version sélectionnée';
+      case 'unavailable':
+        return 'Comparaison du contenu indisponible';
+      default:
+        return 'Analyse du contenu en cours…';
+    }
+  }
+
+  formatFileSize(bytes: number): string {
+    if (!bytes || bytes <= 0) {
+      return '—';
+    }
+    const units = ['o', 'Ko', 'Mo', 'Go'];
+    let size = bytes;
+    let unit = 0;
+    while (size >= 1024 && unit < units.length - 1) {
+      size /= 1024;
+      unit += 1;
+    }
+    return `${size.toFixed(size >= 10 || unit === 0 ? 0 : 1)} ${units[unit]}`;
+  }
+
+  private updateCompareDiffs(): void {
+    const versionA = this.getCompareVersionA();
+    const versionB = this.getCompareVersionB();
+    if (!versionA || !versionB) {
+      this.compareDiffs = [];
+      return;
+    }
+    const doc = this.consultedDocument;
+    const fields: VersionCompareField[] = [
+      {
+        key: 'versionNumber',
+        label: 'Numéro de version',
+        valueA: `v${versionA.versionNumber}`,
+        valueB: `v${versionB.versionNumber}`,
+        differs: versionA.versionNumber !== versionB.versionNumber
+      },
+      {
+        key: 'fileName',
+        label: 'Nom du fichier',
+        valueA: versionA.fileName,
+        valueB: versionB.fileName,
+        differs: versionA.fileName !== versionB.fileName
+      },
+      {
+        key: 'uploadedAt',
+        label: 'Date',
+        valueA: this.formatVersionDate(versionA.uploadedAt),
+        valueB: this.formatVersionDate(versionB.uploadedAt),
+        differs: versionA.uploadedAt !== versionB.uploadedAt
+      },
+      {
+        key: 'author',
+        label: 'Auteur',
+        valueA: versionA.author || doc?.author || '—',
+        valueB: versionB.author || doc?.author || '—',
+        differs: (versionA.author || doc?.author || '') !== (versionB.author || doc?.author || '')
+      },
+      {
+        key: 'origin',
+        label: 'Origine',
+        valueA: this.versionOriginLabel(versionA.versionOrigin),
+        valueB: this.versionOriginLabel(versionB.versionOrigin),
+        differs: versionA.versionOrigin !== versionB.versionOrigin
+      },
+      {
+        key: 'modification',
+        label: 'Type de modification',
+        valueA: this.versionModificationLabel(versionA),
+        valueB: this.versionModificationLabel(versionB),
+        differs: this.versionModificationLabel(versionA) !== this.versionModificationLabel(versionB)
+      }
+    ];
+    if (this.compareSideA.fileSizeBytes > 0 || this.compareSideB.fileSizeBytes > 0) {
+      fields.push({
+        key: 'fileSize',
+        label: 'Taille du fichier',
+        valueA: this.formatFileSize(this.compareSideA.fileSizeBytes),
+        valueB: this.formatFileSize(this.compareSideB.fileSizeBytes),
+        differs: this.compareSideA.fileSizeBytes !== this.compareSideB.fileSizeBytes
+      });
+    }
+    this.compareDiffs = fields;
+  }
+
+  private evaluateCompareContent(): void {
+    if (this.compareVersionAId === this.compareVersionBId) {
+      this.compareContentStatus = 'same-version';
+      this.updateCompareDiffs();
+      return;
+    }
+    const hashA = this.compareSideA.contentHash;
+    const hashB = this.compareSideB.contentHash;
+    if (!hashA || !hashB) {
+      this.compareContentStatus = 'unavailable';
+      this.updateCompareDiffs();
+      return;
+    }
+    this.compareContentStatus = hashA === hashB ? 'identical' : 'different';
+    this.updateCompareDiffs();
+  }
+
+  private initCompareSelection(): void {
+    const sorted = this.getSortedConsultVersions();
+    if (sorted.length >= 2) {
+      this.compareVersionAId = sorted[0].id;
+      this.compareVersionBId = sorted[1].id;
+      return;
+    }
+    this.compareVersionAId = sorted[0]?.id ?? null;
+    this.compareVersionBId = sorted[0]?.id ?? null;
+  }
+
+  private ensureCompareSelection(): void {
+    if (!this.canCompareConsultVersions()) {
+      return;
+    }
+    const sorted = this.getSortedConsultVersions();
+    const knownIds = new Set(sorted.map((v) => v.id));
+    const aValid = this.compareVersionAId != null && knownIds.has(this.compareVersionAId);
+    const bValid = this.compareVersionBId != null && knownIds.has(this.compareVersionBId);
+    if (!aValid || !bValid) {
+      this.initCompareSelection();
+      return;
+    }
+    if (this.compareVersionAId === this.compareVersionBId && sorted.length >= 2) {
+      const other = sorted.find((v) => v.id !== this.compareVersionAId);
+      if (other) {
+        this.compareVersionBId = other.id;
+      }
+    }
+  }
+
+  private runComparePreviews(): void {
+    const doc = this.consultedDocument;
+    if (!doc) {
+      return;
+    }
+    this.ensureCompareSelection();
+    const versionA = doc.versions?.find((v) => v.id === this.compareVersionAId);
+    const versionB = doc.versions?.find((v) => v.id === this.compareVersionBId);
+    if (!versionA || !versionB) {
+      return;
+    }
+
+    this.revokeComparePreviewUrls();
+    const generation = ++this.compareLoadGeneration;
+    this.compareContentStatus = 'loading';
+    this.updateCompareDiffs();
+    this.comparePendingLoads = 2;
+    this.compareLoading = true;
+    this.compareSideA = this.emptyCompareSide(versionA.fileName);
+    this.compareSideB = this.emptyCompareSide(versionB.fileName);
+    this.loadCompareSide('A', versionA, generation);
+    this.loadCompareSide('B', versionB, generation);
+  }
+
+  private finishCompareSideLoad(): void {
+    this.comparePendingLoads -= 1;
+    if (this.comparePendingLoads <= 0) {
+      this.comparePendingLoads = 0;
+      this.compareLoading = false;
+      this.evaluateCompareContent();
+    }
+  }
+
+  private loadCompareSide(side: 'A' | 'B', version: DocumentVersion, generation: number): void {
+    const doc = this.consultedDocument;
+    if (!doc) {
+      return;
+    }
+    const previewKind = this.resolvePreviewKind(version.fileName);
+
+    this.documentService.downloadVersionWithMeta(doc.id, version.id).subscribe({
+      next: async (result) => {
+        if (generation !== this.compareLoadGeneration) {
+          return;
+        }
+        try {
+          const state = await this.buildComparePreviewState(result, version.fileName, previewKind);
+          if (generation !== this.compareLoadGeneration) {
+            if (state.objectUrl) {
+              URL.revokeObjectURL(state.objectUrl);
+            }
+            return;
+          }
+          if (side === 'A') {
+            this.compareSideA = state;
+          } else {
+            this.compareSideB = state;
+          }
+        } catch (err: unknown) {
+          if (generation !== this.compareLoadGeneration) {
+            return;
+          }
+          const message = err instanceof Error ? err.message : 'Impossible de charger l’aperçu.';
+          const errorState: CompareSidePreview = {
+            kind: 'error',
+            error: message,
+            fileName: version.fileName,
+            safeUrl: null,
+            objectUrl: null,
+            fileSizeBytes: 0,
+            contentHash: null
+          };
+          if (side === 'A') {
+            this.compareSideA = errorState;
+          } else {
+            this.compareSideB = errorState;
+          }
+        }
+        this.finishCompareSideLoad();
+        this.cdr.markForCheck();
+      },
+      error: (err: Error) => {
+        if (generation !== this.compareLoadGeneration) {
+          return;
+        }
+        const errorState: CompareSidePreview = {
+          kind: 'error',
+          error: err?.message || 'Impossible de charger l’aperçu.',
+          fileName: version.fileName,
+          safeUrl: null,
+          objectUrl: null,
+          fileSizeBytes: 0,
+          contentHash: null
+        };
+        if (side === 'A') {
+          this.compareSideA = errorState;
+        } else {
+          this.compareSideB = errorState;
+        }
+        this.finishCompareSideLoad();
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  private async buildComparePreviewState(
+    result: DocumentDownloadResult,
+    fileName: string,
+    previewKind: 'pdf' | 'image' | 'unsupported'
+  ): Promise<CompareSidePreview> {
+    const { blob, contentType, status } = result;
+    if (status < 200 || status >= 300) {
+      throw new Error(`Réponse HTTP inattendue (${status})`);
+    }
+    if (blob.size === 0) {
+      throw new Error('Fichier vide (0 octet).');
+    }
+    const contentHash = await this.fingerprintBlob(blob);
+    if (previewKind === 'unsupported') {
+      return {
+        kind: 'unsupported',
+        error: '',
+        fileName,
+        objectUrl: null,
+        safeUrl: null,
+        fileSizeBytes: blob.size,
+        contentHash
+      };
+    }
+    await this.assertPreviewBlobContent(blob, fileName, previewKind);
+    const mime = this.resolvePreviewMimeType(fileName, blob.type, contentType);
+    const typedBlob = new Blob([blob], { type: mime });
+    const objectUrl = URL.createObjectURL(typedBlob);
+    return {
+      kind: previewKind,
+      error: '',
+      fileName,
+      objectUrl,
+      safeUrl: this.sanitizer.bypassSecurityTrustResourceUrl(objectUrl),
+      fileSizeBytes: blob.size,
+      contentHash
+    };
+  }
+
+  private async fingerprintBlob(blob: Blob): Promise<string> {
+    const buffer = await blob.arrayBuffer();
+    const hash = await crypto.subtle.digest('SHA-256', buffer);
+    return Array.from(new Uint8Array(hash))
+      .map((byte) => byte.toString(16).padStart(2, '0'))
+      .join('');
+  }
+
+  private emptyCompareSide(fileName = ''): CompareSidePreview {
+    return {
+      kind: 'loading',
+      error: '',
+      fileName,
+      safeUrl: null,
+      objectUrl: null,
+      fileSizeBytes: 0,
+      contentHash: null
+    };
+  }
+
+  private revokeComparePreviewUrls(): void {
+    for (const side of [this.compareSideA, this.compareSideB]) {
+      if (side.objectUrl) {
+        URL.revokeObjectURL(side.objectUrl);
+      }
+    }
+    this.compareSideA = this.emptyCompareSide();
+    this.compareSideB = this.emptyCompareSide();
+    this.compareLoading = false;
+    this.comparePendingLoads = 0;
+    this.compareContentStatus = 'loading';
+  }
+
+  private revokeComparePreviews(): void {
+    this.compareLoadGeneration += 1;
+    this.revokeComparePreviewUrls();
+    this.compareDiffs = [];
+    this.compareVersionAId = null;
+    this.compareVersionBId = null;
+  }
+
+  private revokeConsultPreviewUrls(): void {
+    if (this.consultPreviewObjectUrl) {
+      URL.revokeObjectURL(this.consultPreviewObjectUrl);
+      this.consultPreviewObjectUrl = null;
+    }
+    this.consultPreviewSafeUrl = null;
   }
 
   onConsultVersionChange(versionId: string): void {
@@ -985,11 +1777,7 @@ export class DocumentsComponent implements OnInit, OnDestroy {
   }
 
   private revokeConsultPreview(): void {
-    if (this.consultPreviewObjectUrl) {
-      URL.revokeObjectURL(this.consultPreviewObjectUrl);
-      this.consultPreviewObjectUrl = null;
-    }
-    this.consultPreviewSafeUrl = null;
+    this.revokeConsultPreviewUrls();
     this.consultPreviewKind = 'loading';
     this.consultPreviewError = '';
     this.consultPreviewFileName = '';
@@ -1015,6 +1803,8 @@ export class DocumentsComponent implements OnInit, OnDestroy {
     this.isEditModalOpen = false;
     this.editingDocumentId = null;
     this.editDocument = { title: '', type: '', author: '', description: '', contenu: '' };
+    this.selectedEditVersionFile = null;
+    this.editVersionUploading = false;
   }
 
   saveEditDocument(): void {

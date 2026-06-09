@@ -11,8 +11,7 @@ export const authGuardFn: CanActivateFn = () => {
 
   if (authService.isAuthenticated()) {
     return true;
-  } else {
-    router.navigate(['/login']);
-    return false;
   }
+
+  return router.createUrlTree(['/login'], { queryParams: { returnUrl: router.url } });
 };

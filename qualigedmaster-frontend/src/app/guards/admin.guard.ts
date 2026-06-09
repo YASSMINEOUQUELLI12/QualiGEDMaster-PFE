@@ -1,30 +1,19 @@
-import { Injectable } from '@angular/core';
-import { CanActivate, Router } from '@angular/router';
+import { inject } from '@angular/core';
+import { CanActivateFn, Router } from '@angular/router';
 import { AuthService } from '../services/auth.service';
 
-@Injectable({
-  providedIn: 'root'
-})
-export class AdminGuard implements CanActivate {
+export const adminGuardFn: CanActivateFn = () => {
+  const authService = inject(AuthService);
+  const router = inject(Router);
 
-  constructor(
-    private authService: AuthService,
-    private router: Router
-  ) {}
-
-  canActivate(): boolean {
-    const user = this.authService.getCurrentUser();
-    
-    if (!user) {
-      this.router.navigate(['/login']);
-      return false;
-    }
-
-    if (user.role !== 'ADMIN') {
-      this.router.navigate(['/dashboard']);
-      return false;
-    }
-
-    return true;
+  if (!authService.isAuthenticated()) {
+    return router.createUrlTree(['/login'], { queryParams: { returnUrl: router.url } });
   }
-}
+
+  const role = localStorage.getItem('role');
+  if (role !== 'ADMIN') {
+    return router.createUrlTree(['/dashboard']);
+  }
+
+  return true;
+};

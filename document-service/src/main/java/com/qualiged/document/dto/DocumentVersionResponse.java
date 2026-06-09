@@ -12,6 +12,7 @@ public class DocumentVersionResponse {
     private Long id;
     private Integer versionNumber;
     private String fileName;
+    private String author;
     private LocalDateTime uploadedAt;
     private VersionOrigin versionOrigin;
     private String conversionTargetFormat;

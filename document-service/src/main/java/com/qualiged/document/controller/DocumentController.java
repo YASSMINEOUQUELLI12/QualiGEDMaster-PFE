@@ -158,6 +158,15 @@ public class DocumentController {
                 .body(resource);
     }
 
+    @PatchMapping("/{id}/versions/{versionId}/restore-current")
+    public ResponseEntity<DocumentResponse> restoreVersionAsCurrent(
+            @RequestHeader("Authorization") String authorization,
+            @PathVariable Long id,
+            @PathVariable Long versionId) {
+        Long userId = extractUserIdFromBearer(authorization);
+        return ResponseEntity.ok(documentService.restoreVersionAsCurrent(userId, id, versionId));
+    }
+
     private static MediaType resolveMediaTypeFromFileName(String fileName) {
         if (fileName == null) {
             return MediaType.APPLICATION_OCTET_STREAM;

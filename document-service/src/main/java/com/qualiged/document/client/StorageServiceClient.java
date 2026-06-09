@@ -85,6 +85,41 @@ public class StorageServiceClient {
         }
     }
 
+    public String uploadBytes(byte[] bytes, String filename) {
+        if (!isEnabled()) {
+            throw new IllegalStateException("storage.service.enabled=false");
+        }
+        String safeName = StringUtils.hasText(filename) ? filename : "document";
+        MediaType contentType = resolveUploadContentType(null, safeName);
+        ByteArrayResource resource = new ByteArrayResource(bytes) {
+            @Override
+            public String getFilename() {
+                return safeName;
+            }
+        };
+        HttpHeaders partHeaders = new HttpHeaders();
+        partHeaders.setContentDisposition(
+                ContentDisposition.formData().name("file").filename(safeName).build());
+        partHeaders.setContentType(contentType);
+        HttpEntity<Resource> filePart = new HttpEntity<>(resource, partHeaders);
+        MultiValueMap<String, Object> multipartBody = new LinkedMultiValueMap<>();
+        multipartBody.add("file", filePart);
+        try {
+            StorageUploadResponse response = restClient.post()
+                    .uri("/storage/upload")
+                    .contentType(MediaType.MULTIPART_FORM_DATA)
+                    .body(multipartBody)
+                    .retrieve()
+                    .body(StorageUploadResponse.class);
+            if (response == null || !StringUtils.hasText(response.getObjectName())) {
+                throw new RestClientException("Réponse storage-service vide ou sans objectName");
+            }
+            return response.getObjectName();
+        } catch (RestClientException e) {
+            throw new RuntimeException("Échec de l'upload vers storage-service (MinIO)", e);
+        }
+    }
+
     public Resource download(String objectName) {
         try {
             byte[] bytes = restClient.get()
@@ -119,7 +154,7 @@ public class StorageServiceClient {
     }
 
     private static MediaType resolveUploadContentType(MultipartFile file, String filename) {
-        if (StringUtils.hasText(file.getContentType())) {
+        if (file != null && StringUtils.hasText(file.getContentType())) {
             try {
                 return MediaType.parseMediaType(file.getContentType());
             } catch (Exception ignored) {

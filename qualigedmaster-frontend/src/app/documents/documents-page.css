@@ -1188,14 +1188,14 @@
   left: 50%;
   transform: translate(-50%, -50%);
   z-index: 1001;
-  width: min(1100px, 96vw);
-  height: min(88vh, 900px);
+  width: min(1280px, 98vw);
+  height: min(90vh, 920px);
   display: flex;
   flex-direction: column;
-  background: #1e1b18;
-  border-radius: 20px;
+  background: #0a0a0a;
+  border-radius: 16px;
   overflow: hidden;
-  box-shadow: 0 32px 80px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 32px 80px rgba(0, 0, 0, 0.65);
   animation: consult-viewer-in 0.26s cubic-bezier(0.22, 1, 0.36, 1);
 }
 

@@ -36,6 +36,11 @@ public interface DocumentService {
 
     Resource downloadVersion(Long userId, Long id, Long versionId);
 
+    /**
+     * Restaure une version antérieure en créant une nouvelle version courante (copie du fichier).
+     */
+    DocumentResponse restoreVersionAsCurrent(Long userId, Long id, Long versionId);
+
     DocumentResponse changeStatus(Long userId, Long id, DocumentStatusUpdateRequest request);
 
     DocumentResponse archiveDocument(Long userId, Long id);

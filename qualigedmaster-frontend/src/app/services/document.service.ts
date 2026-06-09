@@ -13,12 +13,13 @@ export interface DocumentDownloadResult {
 
 export type DocumentStatus = 'EN_ATTENTE' | 'VALIDE' | 'REJETE' | 'ARCHIVE';
 
-export type VersionOrigin = 'INITIAL' | 'REPLACEMENT' | 'CONVERSION';
+export type VersionOrigin = 'INITIAL' | 'REPLACEMENT' | 'CONVERSION' | 'RESTORED';
 
 export interface DocumentVersion {
   id: number;
   versionNumber: number;
   fileName: string;
+  author?: string;
   uploadedAt: string;
   versionOrigin?: VersionOrigin | null;
   conversionTargetFormat?: string | null;
@@ -122,6 +123,14 @@ export class DocumentService {
     const formData = new FormData();
     formData.append('file', file);
     return this.http.post<DocumentModel>(`${this.apiUrl}/${id}/upload`, formData, { headers: this.buildHeaders() });
+  }
+
+  restoreVersionAsCurrent(documentId: number, versionId: number): Observable<DocumentModel> {
+    return this.http.patch<DocumentModel>(
+      `${this.apiUrl}/${documentId}/versions/${versionId}/restore-current`,
+      {},
+      { headers: this.buildHeaders() }
+    );
   }
 
   uploadNewDocument(file: File, payload: { title: string; type: string; author: string }): Observable<DocumentModel> {

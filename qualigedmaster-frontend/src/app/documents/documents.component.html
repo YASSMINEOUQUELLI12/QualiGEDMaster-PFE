@@ -380,19 +380,92 @@
     aria-labelledby="consult-viewer-title"
     aria-modal="true"
   >
-    <header class="consult-viewer__toolbar">
-      <div class="consult-viewer__title-block">
-        <img [src]="getFileTypeIconSrc(consultedDocument.type)" alt="" class="consult-viewer__type-icon" />
-        <div class="consult-viewer__titles">
+    <header class="vv-header">
+      <div class="vv-header__main">
+        <div class="vv-header__doc-icon" aria-hidden="true">
+          <img [src]="getFileTypeIconSrc(consultedDocument.type)" alt="" />
+          <span class="vv-header__doc-type">{{ consultedDocument.type | uppercase }}</span>
+        </div>
+        <div class="vv-header__info">
           <h2 id="consult-viewer-title">{{ consultedDocument.title }}</h2>
-          <p class="consult-viewer__filename">{{ consultPreviewFileName || consultedDocument.currentFileName || 'Sans fichier joint' }}</p>
+          <p class="vv-header__version-line">
+            Version actuelle : v{{ consultedDocument.currentVersion }}
+            <span class="vv-pill vv-pill--current">Courante</span>
+          </p>
+          <div class="vv-header__chips">
+            <span class="vv-chip">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+              {{ consultedDocument.type }}
+            </span>
+            <span class="vv-chip">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+              {{ getVersionCount() }} Versions
+            </span>
+            <span class="vv-chip">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.51 9a9 9 0 0114.13-3.36L23 10M1 14l5.36 4.36A9 9 0 0020.49 15"/></svg>
+              {{ getCurrentVersionOriginLabel() }}
+            </span>
+          </div>
         </div>
       </div>
-      <div class="consult-viewer__controls">
-        <label class="consult-viewer__version-label" *ngIf="consultedDocument.versions?.length">
-          <span>Version</span>
+      <div class="vv-header__actions">
+        <input
+          #versionUploadInput
+          type="file"
+          class="version-history__file-input"
+          (change)="onVersionUploadSelected($event)"
+          aria-hidden="true"
+          tabindex="-1"
+        />
+        <button
+          type="button"
+          class="vv-btn-new-version"
+          (click)="triggerVersionUploadInput()"
+          [disabled]="versionUploading"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          {{ versionUploading ? 'Envoi…' : 'Nouvelle version' }}
+        </button>
+        <button type="button" class="vv-btn-close" (click)="closeConsultDocument()" aria-label="Fermer">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <nav class="consult-viewer__tabs" aria-label="Panneaux du document">
+      <button
+        type="button"
+        class="consult-viewer__tab"
+        [class.consult-viewer__tab--active]="consultPanelMode === 'preview'"
+        (click)="setConsultPanelMode('preview')"
+      >
+        Aperçu
+      </button>
+      <button
+        type="button"
+        class="consult-viewer__tab"
+        [class.consult-viewer__tab--active]="consultPanelMode === 'history'"
+        (click)="setConsultPanelMode('history')"
+      >
+        Historique
+      </button>
+      <button
+        type="button"
+        class="consult-viewer__tab"
+        [class.consult-viewer__tab--active]="consultPanelMode === 'compare'"
+        [disabled]="!canCompareConsultVersions()"
+        (click)="setConsultPanelMode('compare')"
+      >
+        Comparer
+      </button>
+    </nav>
+
+    <div class="consult-viewer__stage" *ngIf="consultPanelMode === 'preview'">
+      <div class="vv-preview-toolbar" *ngIf="consultedDocument.versions?.length">
+        <label class="vv-preview-toolbar__version">
+          <span>Version affichée</span>
           <select
-            class="consult-viewer__version-select"
+            class="vv-preview-toolbar__select"
             [ngModel]="consultPreviewVersionId ?? ''"
             (ngModelChange)="onConsultVersionChange($event)"
             name="consultVersion"
@@ -407,16 +480,11 @@
             </option>
           </select>
         </label>
-        <button type="button" class="consult-viewer__btn consult-viewer__btn--ghost" (click)="consultDownloadPreview()" title="Télécharger">
+        <button type="button" class="vv-card-btn" (click)="consultDownloadPreview()">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 4v12m0 0l-4-4m4 4l4-4"/><path d="M4 20h16"/></svg>
-        </button>
-        <button type="button" class="consult-viewer__btn consult-viewer__btn--close" (click)="closeConsultDocument()" aria-label="Fermer">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          Télécharger
         </button>
       </div>
-    </header>
-
-    <div class="consult-viewer__stage">
       <div *ngIf="consultPreviewKind === 'loading'" class="consult-viewer__state">
         <div class="consult-viewer__spinner" aria-hidden="true"></div>
         <p>Chargement de l’aperçu…</p>
@@ -460,6 +528,301 @@
         <button type="button" class="btn-outline" (click)="retryConsultPreview()">Réessayer</button>
       </div>
     </div>
+
+    <div class="vv-history" *ngIf="consultPanelMode === 'history'">
+      <p class="vv-history__error" *ngIf="versionUploadError">{{ versionUploadError }}</p>
+
+      <div class="vv-stats">
+        <article class="vv-stat-card">
+          <span class="vv-stat-card__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+          </span>
+          <div>
+            <p class="vv-stat-card__label">Total des versions</p>
+            <p class="vv-stat-card__value">{{ getVersionCount() }}</p>
+            <p class="vv-stat-card__hint">versions disponibles</p>
+          </div>
+        </article>
+        <article class="vv-stat-card">
+          <span class="vv-stat-card__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          </span>
+          <div>
+            <p class="vv-stat-card__label">Auteur</p>
+            <p class="vv-stat-card__value vv-stat-card__value--text">{{ getCurrentVersionAuthor() }}</p>
+            <p class="vv-stat-card__hint">{{ getLastActivityLabel() }}</p>
+          </div>
+        </article>
+        <article class="vv-stat-card">
+          <span class="vv-stat-card__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+          </span>
+          <div>
+            <p class="vv-stat-card__label">Modifications</p>
+            <p class="vv-stat-card__value">{{ getModificationCount() }}</p>
+            <p class="vv-stat-card__hint">depuis la création</p>
+          </div>
+        </article>
+      </div>
+
+      <div class="vv-history-section" *ngIf="getSortedConsultVersions().length; else noVersionsHistory">
+        <div class="vv-history-section__head">
+          <h3>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            Historique des versions
+          </h3>
+          <p>Consultez et gérez toutes les versions de ce document</p>
+        </div>
+
+        <div class="vv-timeline">
+          <div
+            class="vv-timeline__item"
+            *ngFor="let v of getSortedConsultVersions(); let last = last"
+            [class.vv-timeline__item--last]="last"
+          >
+            <div class="vv-timeline__rail">
+              <span class="vv-timeline__node" [class.vv-timeline__node--active]="isCurrentConsultVersion(v)"></span>
+            </div>
+
+            <article class="vv-version-card" [class.vv-version-card--current]="isCurrentConsultVersion(v)">
+              <div class="vv-version-card__main">
+                <div class="vv-version-card__left">
+                  <div class="vv-version-card__badges">
+                    <span class="vv-version-tag">v{{ v.versionNumber }}</span>
+                    <span class="vv-pill vv-pill--current" *ngIf="isCurrentConsultVersion(v)">
+                      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.4 7.4H22l-6 4.6 2.3 7-6.3-4.6L5.7 21l2.3-7-6-4.6h7.6z"/></svg>
+                      Courante
+                    </span>
+                  </div>
+                  <div class="vv-file-tile">
+                    <img [src]="getFileTypeIconSrcFromFileName(v.fileName)" alt="" class="vv-file-tile__icon" />
+                    <div class="vv-file-tile__info">
+                      <span class="vv-file-tile__name">{{ v.fileName }}</span>
+                      <span class="vv-file-tile__meta">{{ getVersionFileExtension(v) }} • {{ getVersionDisplaySize(v) }}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="vv-version-card__meta">
+                  <div class="vv-meta-item">
+                    <span class="vv-meta-item__label">Auteur</span>
+                    <span class="vv-meta-item__value">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                      {{ v.author || consultedDocument.author || '—' }}
+                    </span>
+                  </div>
+                  <div class="vv-meta-item">
+                    <span class="vv-meta-item__label">Date</span>
+                    <span class="vv-meta-item__value">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                      {{ formatVersionDate(v.uploadedAt) }}
+                    </span>
+                  </div>
+                  <div class="vv-meta-item">
+                    <span class="vv-meta-item__label">Type de modification</span>
+                    <span class="vv-meta-item__value">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.51 9a9 9 0 0114.13-3.36L23 10M1 14l5.36 4.36A9 9 0 0020.49 15"/></svg>
+                      {{ versionModificationLabel(v) }}
+                      <span class="vv-pill" [ngClass]="versionOriginBadgeClass(v)">{{ versionOriginBadgeLabel(v) }}</span>
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="vv-version-card__actions">
+                <button type="button" class="vv-card-btn" (click)="downloadConsultVersion(v)">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 4v12m0 0l-4-4m4 4l4-4"/><path d="M4 20h16"/></svg>
+                  Télécharger
+                </button>
+                <button
+                  type="button"
+                  class="vv-card-btn"
+                  (click)="restoreConsultVersion(v)"
+                  [disabled]="isCurrentConsultVersion(v)"
+                >
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 12a9 9 0 0115.5-6.36L21 3v6h-6"/><path d="M21 12a9 9 0 01-15.5 6.36L3 21v-6h6"/></svg>
+                  Restaurer
+                </button>
+                <button
+                  type="button"
+                  class="vv-card-btn"
+                  (click)="compareWithVersion(v)"
+                  [disabled]="!canCompareConsultVersions()"
+                >
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
+                  Comparer
+                </button>
+              </div>
+            </article>
+          </div>
+        </div>
+      </div>
+
+      <ng-template #noVersionsHistory>
+        <div class="vv-history-empty">
+          <p>Aucune version enregistrée pour ce document.</p>
+          <button type="button" class="vv-btn-new-version" (click)="triggerVersionUploadInput()">+ Nouvelle version</button>
+        </div>
+      </ng-template>
+
+      <aside class="vv-tip-box">
+        <span class="vv-tip-box__icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
+        </span>
+        <div>
+          <strong>Bon à savoir</strong>
+          <p>Vous pouvez restaurer n'importe quelle version précédente. La version courante sera conservée lors de la restauration.</p>
+        </div>
+      </aside>
+    </div>
+
+    <div class="consult-viewer__compare" *ngIf="consultPanelMode === 'compare'">
+      <div class="version-compare__header">
+        <div class="version-compare__selectors">
+          <label class="version-compare__selector">
+            <span class="version-compare__selector-label version-compare__selector-label--a">Version A</span>
+            <select class="version-compare__select" [(ngModel)]="compareVersionAId" (ngModelChange)="onCompareVersionChange()" name="compareVersionA">
+              <option *ngFor="let v of getSortedConsultVersions()" [ngValue]="v.id">v{{ v.versionNumber }} — {{ v.fileName }}</option>
+            </select>
+          </label>
+          <button type="button" class="version-compare__swap-btn" (click)="swapCompareVersions()" title="Inverser les versions" aria-label="Inverser les versions">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M7 16V4M7 4L3 8M7 4l4 4"/><path d="M17 8v12M17 20l4-4M17 20l-4-4"/>
+            </svg>
+          </button>
+          <label class="version-compare__selector">
+            <span class="version-compare__selector-label version-compare__selector-label--b">Version B</span>
+            <select class="version-compare__select" [(ngModel)]="compareVersionBId" (ngModelChange)="onCompareVersionChange()" name="compareVersionB">
+              <option *ngFor="let v of getSortedConsultVersions()" [ngValue]="v.id">v{{ v.versionNumber }} — {{ v.fileName }}</option>
+            </select>
+          </label>
+        </div>
+        <div
+          class="version-compare__content-badge"
+          [class.version-compare__content-badge--identical]="compareContentStatus === 'identical'"
+          [class.version-compare__content-badge--different]="compareContentStatus === 'different'"
+          [class.version-compare__content-badge--neutral]="compareContentStatus === 'same-version' || compareContentStatus === 'unavailable'"
+        >
+          {{ compareContentStatusLabel() }}
+        </div>
+      </div>
+
+      <div class="version-compare__diff-panel" *ngIf="compareDiffs.length">
+        <div class="version-compare__diff-header">
+          <h3>Différences de métadonnées</h3>
+          <span class="version-compare__diff-count" *ngIf="compareDiffCount > 0">{{ compareDiffCount }} différence(s)</span>
+          <span class="version-compare__diff-count version-compare__diff-count--none" *ngIf="compareDiffCount === 0">Aucune différence</span>
+        </div>
+        <div class="version-compare__diff-table-wrap">
+          <table class="version-compare__diff-table">
+            <thead>
+              <tr>
+                <th>Champ</th>
+                <th>Version A</th>
+                <th>Version B</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let field of compareDiffs" [class.version-compare__diff-row--changed]="field.differs">
+                <td class="version-compare__diff-label">{{ field.label }}</td>
+                <td [class.version-compare__diff-value--highlight]="field.differs">{{ field.valueA }}</td>
+                <td [class.version-compare__diff-value--highlight]="field.differs">{{ field.valueB }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="version-compare__grid" [class.version-compare__grid--loading]="compareLoading">
+        <div class="version-compare__pane">
+          <header class="version-compare__pane-header">Version A — {{ compareSideA.fileName }}</header>
+          <div class="version-compare__pane-body">
+            <div *ngIf="compareSideA.kind === 'loading'" class="consult-viewer__state">
+              <div class="consult-viewer__spinner" aria-hidden="true"></div>
+              <p>Chargement…</p>
+            </div>
+            <object
+              *ngIf="compareSideA.kind === 'pdf' && compareSideA.safeUrl"
+              class="version-compare__frame"
+              [data]="compareSideA.safeUrl"
+              type="application/pdf"
+            ></object>
+            <img *ngIf="compareSideA.kind === 'image' && compareSideA.objectUrl" class="version-compare__image" [src]="compareSideA.objectUrl" [alt]="compareSideA.fileName" />
+            <div *ngIf="compareSideA.kind === 'unsupported'" class="consult-viewer__state consult-viewer__state--fallback">
+              <p>Aperçu non disponible pour ce format.</p>
+              <p class="consult-viewer__hint" *ngIf="compareSideA.fileSizeBytes">Taille : {{ formatFileSize(compareSideA.fileSizeBytes) }}</p>
+            </div>
+            <div *ngIf="compareSideA.kind === 'error'" class="consult-viewer__state consult-viewer__state--error">
+              <p>{{ compareSideA.error }}</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="version-compare__pane">
+          <header class="version-compare__pane-header">Version B — {{ compareSideB.fileName }}</header>
+          <div class="version-compare__pane-body">
+            <div *ngIf="compareSideB.kind === 'loading'" class="consult-viewer__state">
+              <div class="consult-viewer__spinner" aria-hidden="true"></div>
+              <p>Chargement…</p>
+            </div>
+            <object
+              *ngIf="compareSideB.kind === 'pdf' && compareSideB.safeUrl"
+              class="version-compare__frame"
+              [data]="compareSideB.safeUrl"
+              type="application/pdf"
+            ></object>
+            <img *ngIf="compareSideB.kind === 'image' && compareSideB.objectUrl" class="version-compare__image" [src]="compareSideB.objectUrl" [alt]="compareSideB.fileName" />
+            <div *ngIf="compareSideB.kind === 'unsupported'" class="consult-viewer__state consult-viewer__state--fallback">
+              <p>Aperçu non disponible pour ce format.</p>
+              <p class="consult-viewer__hint" *ngIf="compareSideB.fileSizeBytes">Taille : {{ formatFileSize(compareSideB.fileSizeBytes) }}</p>
+            </div>
+            <div *ngIf="compareSideB.kind === 'error'" class="consult-viewer__state consult-viewer__state--error">
+              <p>{{ compareSideB.error }}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="version-compare__hint">
+        Les métadonnées sont comparées automatiquement. Le contenu binaire est analysé par empreinte (PDF et images en aperçu côte à côte).
+      </p>
+    </div>
+  </section>
+
+  <div class="restore-confirm-backdrop" *ngIf="isRestoreConfirmOpen && restoreTargetVersion" (click)="closeRestoreConfirm()"></div>
+  <section
+    class="restore-confirm-modal"
+    *ngIf="isRestoreConfirmOpen && restoreTargetVersion && consultedDocument"
+    (click)="$event.stopPropagation()"
+    role="alertdialog"
+    aria-labelledby="restore-confirm-title"
+    aria-describedby="restore-confirm-desc"
+    aria-modal="true"
+  >
+    <header class="restore-confirm-modal__header">
+      <span class="restore-confirm-modal__icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M3 12a9 9 0 0115.5-6.36L21 3v6h-6"/><path d="M21 12a9 9 0 01-15.5 6.36L3 21v-6h6"/>
+        </svg>
+      </span>
+      <div>
+        <h3 id="restore-confirm-title">Restaurer une version</h3>
+        <p id="restore-confirm-desc">
+          Vous allez restaurer <strong>v{{ restoreTargetVersion.versionNumber }}</strong> ({{ restoreTargetVersion.fileName }}) comme version courante de
+          <strong>{{ consultedDocument.title }}</strong>.
+        </p>
+      </div>
+    </header>
+    <div class="restore-confirm-modal__body">
+      <p>Une <strong>nouvelle entrée</strong> sera créée dans l’historique (origine : Restauration) afin de conserver la traçabilité complète. La version courante actuelle (v{{ consultedDocument.currentVersion }}) ne sera pas supprimée.</p>
+    </div>
+    <footer class="restore-confirm-modal__footer">
+      <button type="button" class="restore-confirm-modal__btn restore-confirm-modal__btn--cancel" (click)="closeRestoreConfirm()" [disabled]="restoreInProgress">
+        Annuler
+      </button>
+      <button type="button" class="restore-confirm-modal__btn restore-confirm-modal__btn--confirm" (click)="confirmRestoreVersion()" [disabled]="restoreInProgress">
+        {{ restoreInProgress ? 'Restauration…' : 'Confirmer la restauration' }}
+      </button>
+    </footer>
   </section>
 
   <div class="edit-modal-backdrop" *ngIf="isEditModalOpen" (click)="closeEditDocument()"></div>
@@ -571,6 +934,40 @@
         <div class="edit-modal-field__content">
           <label class="edit-modal-field__label" for="edit-description">Description</label>
           <textarea id="edit-description" rows="3" class="edit-modal-field__textarea" [(ngModel)]="editDocument.description" name="editDescription"></textarea>
+        </div>
+      </div>
+
+      <div class="edit-modal-field edit-modal-field--version-upload">
+        <span class="edit-modal-field__icon edit-modal-field__icon--type" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+          </svg>
+        </span>
+        <div class="edit-modal-field__content">
+          <label class="edit-modal-field__label">Nouvelle version du fichier</label>
+          <p class="edit-modal-version-hint">Ajoutez manuellement une nouvelle version sans modifier les métadonnées.</p>
+          <input
+            #editVersionUploadInput
+            type="file"
+            class="version-history__file-input"
+            (change)="onEditVersionFileSelected($event)"
+            aria-hidden="true"
+            tabindex="-1"
+          />
+          <div class="edit-modal-version-actions">
+            <button type="button" class="edit-modal-btn-cancel edit-modal-version-pick" (click)="triggerEditVersionUploadInput()">
+              Choisir un fichier
+            </button>
+            <span class="edit-modal-version-filename">{{ selectedEditVersionFile?.name || 'Aucun fichier sélectionné' }}</span>
+            <button
+              type="button"
+              class="edit-modal-btn-save edit-modal-version-upload"
+              (click)="uploadEditVersion()"
+              [disabled]="!selectedEditVersionFile || editVersionUploading"
+            >
+              {{ editVersionUploading ? 'Envoi…' : 'Ajouter la version' }}
+            </button>
+          </div>
         </div>
       </div>
     </div>

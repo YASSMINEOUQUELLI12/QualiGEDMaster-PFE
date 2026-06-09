@@ -3,11 +3,12 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
 import { MetadataService, ContentTypeResponse, PageResponse } from '../../../services/metadata.service';
+import { MetadataNavComponent } from '../../metadata-nav.component';
 
 @Component({
   selector: 'app-content-type-list',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule],
+  imports: [CommonModule, FormsModule, RouterModule, MetadataNavComponent],
   templateUrl: './content-type-list.component.html',
   styleUrls: ['./content-type-list.component.css']
 })
@@ -49,6 +50,11 @@ export class ContentTypeListComponent implements OnInit {
   ) {}
 
   ngOnInit(): void {
+    const role = localStorage.getItem('role');
+    if (role !== 'ADMIN') {
+      this.error = 'Accès réservé aux administrateurs. Connectez-vous avec un compte admin sur ce port.';
+      return;
+    }
     this.loadContentTypes();
   }
 
@@ -57,10 +63,10 @@ export class ContentTypeListComponent implements OnInit {
     this.error = '';
     this.metadataService.getAllContentTypes(this.currentPage, this.pageSize).subscribe({
       next: (response: PageResponse<ContentTypeResponse>) => {
-        this.contentTypes = response.content;
+        this.contentTypes = response?.content ?? [];
         this.filteredContentTypes = [...this.contentTypes];
-        this.totalElements = response.totalElements;
-        this.totalPages = response.totalPages;
+        this.totalElements = response?.totalElements ?? 0;
+        this.totalPages = response?.totalPages ?? 0;
         this.loading = false;
       },
       error: (err) => {
@@ -69,6 +75,9 @@ export class ContentTypeListComponent implements OnInit {
           this.error =
             backendMsg ||
             'API introuvable (404). Vérifiez que metadata-service écoute sur le port 8088, que le proxy (proxy.conf.js) est actif et redémarrez ng serve.';
+        } else if (err.status === 0 || err.status === 504 || err.status === 502) {
+          this.error =
+            'metadata-service injoignable (port 8088). Démarrez-le avec : docker compose up -d metadata-service';
         } else {
           this.error = backendMsg || 'Erreur lors du chargement des types de contenu';
         }
