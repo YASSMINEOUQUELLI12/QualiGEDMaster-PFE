@@ -23,9 +23,15 @@ COPY --from=build /w/conversion-service/target/conversion-service-0.0.1-SNAPSHOT
 
 ENV CONVERSION_OUTPUT_DIR=/app/output \
     LIBREOFFICE_PATH=soffice \
+    LIBREOFFICE_PROFILE=/tmp/lo-conversion-profile \
+    LIBREOFFICE_LISTENER_ENABLED=true \
+    LIBREOFFICE_LISTENER_PORT=8100 \
+    LIBREOFFICE_LISTENER_WARMUP_SECONDS=2 \
+    SAL_USE_VCLPLUGIN=svp \
+    SAL_DISABLE_OPENCL=true \
     OCR_SERVICE_URL=http://ocr-service:8087
 
-RUN mkdir -p /app/output
+RUN mkdir -p /app/output /tmp/lo-conversion-profile
 
 EXPOSE 8086
 

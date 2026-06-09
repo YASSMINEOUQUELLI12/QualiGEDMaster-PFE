@@ -6,8 +6,14 @@ import com.qualiged.conversion.exception.ConversionEngineException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.io.FileSystemResource;
-import org.springframework.http.client.MultipartBodyBuilder;
+import org.springframework.core.io.Resource;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 
@@ -44,15 +50,21 @@ public class RemoteOcrImageToDocxEngine implements DocumentConversionEngine {
         String baseName = fileNameWithoutExtension(sourceFile.getFileName().toString());
         Path docxPath = jobOutputDirectory.resolve(baseName + ".docx").normalize().toAbsolutePath();
 
-        MultipartBodyBuilder body = new MultipartBodyBuilder();
-        body.part("file", new FileSystemResource(sourceFile.toFile()))
-                .filename(sourceFile.getFileName().toString());
-        body.part("targetFormat", "DOCX");
+        String filename = sourceFile.getFileName().toString();
+        Resource fileResource = new FileSystemResource(sourceFile.toFile());
+        HttpHeaders filePartHeaders = new HttpHeaders();
+        filePartHeaders.setContentDisposition(
+                ContentDisposition.formData().name("file").filename(filename).build());
+        HttpEntity<Resource> filePart = new HttpEntity<>(fileResource, filePartHeaders);
+        MultiValueMap<String, Object> multipartBody = new LinkedMultiValueMap<>();
+        multipartBody.add("file", filePart);
+        multipartBody.add("targetFormat", "DOCX");
 
         try {
             byte[] bytes = ocrRestClient.post()
                     .uri("/ocr/convert-upload")
-                    .body(body.build())
+                    .contentType(MediaType.MULTIPART_FORM_DATA)
+                    .body(multipartBody)
                     .retrieve()
                     .body(byte[].class);
             if (bytes == null || bytes.length == 0) {

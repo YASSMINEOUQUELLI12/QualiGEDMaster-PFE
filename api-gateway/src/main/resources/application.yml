@@ -43,7 +43,9 @@ gateway:
     workflow: ${GATEWAY_URI_WORKFLOW:http://localhost:8084}
     notification: ${GATEWAY_URI_NOTIFICATION:http://localhost:8085}
     conversion: ${GATEWAY_URI_CONVERSION:http://localhost:8086}
+    ai-summary: ${GATEWAY_URI_AI_SUMMARY:http://localhost:8089}
     metadata: ${GATEWAY_URI_METADATA:http://localhost:8088}
+    storage: ${GATEWAY_URI_STORAGE:http://localhost:8090}
 
 # JWT Configuration
 jwt:

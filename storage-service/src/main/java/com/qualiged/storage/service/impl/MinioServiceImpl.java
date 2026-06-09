@@ -4,6 +4,7 @@ import com.qualiged.storage.config.MinioProperties;
 import com.qualiged.storage.dto.FileInfoResponse;
 import com.qualiged.storage.dto.FileUploadResponse;
 import com.qualiged.storage.dto.FileUrlResponse;
+import com.qualiged.storage.dto.StorageStatsResponse;
 import com.qualiged.storage.exception.NotFoundException;
 import com.qualiged.storage.exception.StorageException;
 import com.qualiged.storage.service.MinioService;
@@ -49,15 +50,21 @@ public class MinioServiceImpl implements MinioService {
                 ? file.getContentType()
                 : MediaType.APPLICATION_OCTET_STREAM_VALUE;
 
-        try (InputStream inputStream = file.getInputStream()) {
+        try {
+            byte[] payload = file.getBytes();
+            if (payload.length == 0) {
+                throw new IllegalArgumentException("Le fichier est vide");
+            }
             minioClient.putObject(
                     PutObjectArgs.builder()
                             .bucket(properties.getBucketName())
                             .object(objectName)
-                            .stream(inputStream, file.getSize(), -1)
+                            .stream(new java.io.ByteArrayInputStream(payload), payload.length, -1)
                             .contentType(contentType)
                             .build()
             );
+        } catch (IllegalArgumentException e) {
+            throw e;
         } catch (Exception e) {
             throw new StorageException("Échec de l'upload vers MinIO", e);
         }
@@ -120,6 +127,21 @@ public class MinioServiceImpl implements MinioService {
         } catch (Exception e) {
             throw new StorageException("Échec de la suppression dans MinIO", e);
         }
+    }
+
+    @Override
+    public StorageStatsResponse getStats() {
+        List<FileInfoResponse> files = listFiles();
+        long usedBytes = files.stream().mapToLong(FileInfoResponse::getSize).sum();
+        return StorageStatsResponse.builder()
+                .bucket(properties.getBucketName())
+                .usedBytes(usedBytes)
+                .totalBytes(0L)
+                .freeBytes(0L)
+                .usedPercent(0.0)
+                .objectCount(files.size())
+                .capacityFromServer(false)
+                .build();
     }
 
     @Override
@@ -209,7 +231,7 @@ public class MinioServiceImpl implements MinioService {
         if (!StringUtils.hasText(safe)) {
             safe = "file";
         }
-        return UUID.randomUUID() + "_" + safe;
+        return "documents/" + UUID.randomUUID() + "_" + safe;
     }
 
     private static String normalizeObjectName(String objectName) {

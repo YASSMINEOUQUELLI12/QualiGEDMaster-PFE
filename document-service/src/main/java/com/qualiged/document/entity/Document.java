@@ -84,6 +84,14 @@ public class Document {
     @Builder.Default
     private boolean deleted = false;
 
+    /** @deprecated Ancien modèle : document enfant de conversion. Les nouvelles conversions créent une version sur le document parent. */
+    @Column(name = "source_document_id")
+    private Long sourceDocumentId;
+
+    /** Format cible de la conversion (PDF, DOCX, XLSX). */
+    @Column(name = "conversion_target_format", length = 16)
+    private String conversionTargetFormat;
+
     @OneToMany(mappedBy = "document", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("versionNumber DESC")
     @Builder.Default

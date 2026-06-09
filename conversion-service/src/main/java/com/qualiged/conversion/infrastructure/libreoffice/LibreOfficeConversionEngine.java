@@ -14,6 +14,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -25,6 +26,7 @@ import java.util.concurrent.TimeUnit;
 public class LibreOfficeConversionEngine implements DocumentConversionEngine {
 
     private final ConversionProperties properties;
+    private final LibreOfficeRuntime libreOfficeRuntime;
 
     @Override
     public boolean supports(String sourceExtension, String targetFormat) {
@@ -33,49 +35,61 @@ public class LibreOfficeConversionEngine implements DocumentConversionEngine {
         }
         String source = sourceExtension.toLowerCase(Locale.ROOT);
         String target = targetFormat.trim().toUpperCase(Locale.ROOT);
-        if (".docx".equals(source) && "PDF".equals(target)) {
-            return true;
-        }
-        if (".pdf".equals(source) && ("DOC".equals(target) || "DOCX".equals(target) || "XLSX".equals(target))) {
-            return true;
-        }
-        if ((".jpg".equals(source) || ".jpeg".equals(source) || ".png".equals(source)) && "PDF".equals(target)) {
-            return true;
-        }
-        if ((".xlsx".equals(source) || ".xls".equals(source)) && ("PDF".equals(target) || "DOCX".equals(target))) {
-            return true;
-        }
-        return false;
+        return switch (source) {
+            case ".pdf" -> Set.of("DOC", "DOCX", "XLSX", "JPG", "JPEG", "PNG", "TXT").contains(target);
+            case ".docx", ".doc" -> Set.of("PDF", "TXT", "HTML", "XLSX", "JPG", "JPEG", "PNG").contains(target);
+            case ".xlsx", ".xls" -> Set.of("PDF", "CSV", "DOCX", "JPG", "JPEG", "PNG").contains(target);
+            case ".jpg", ".jpeg", ".png" -> Set.of("PDF", "DOCX", "XLSX", "JPG", "JPEG", "PNG").contains(target);
+            default -> false;
+        };
     }
 
     @Override
     public Path convert(Path sourceFile, Path jobOutputDirectory, String targetFormat) throws IOException, InterruptedException {
         Files.createDirectories(jobOutputDirectory);
-        String soffice = properties.getLibreofficePath();
         String target = targetFormat.trim().toLowerCase(Locale.ROOT);
         String sourceExt = extensionOf(sourceFile.getFileName().toString());
         String baseName = fileNameWithoutExtension(sourceFile.getFileName().toString());
 
         if ("pdf".equals(sourceExt) && "xlsx".equals(target)) {
-            convertPdfToXlsxViaOdt(soffice, sourceFile, jobOutputDirectory, baseName);
+            convertPdfToXlsxViaOdt(sourceFile, jobOutputDirectory, baseName);
+        } else if ("pdf".equals(sourceExt) && "txt".equals(target)) {
+            convertPdfToTxtViaOdt(sourceFile, jobOutputDirectory, baseName);
+        } else if ("pdf".equals(sourceExt) && ("jpg".equals(target) || "jpeg".equals(target) || "png".equals(target))) {
+            convertPdfToImage(sourceFile, jobOutputDirectory, baseName, target);
+        } else if (("docx".equals(sourceExt) || "doc".equals(sourceExt)) && "txt".equals(target)) {
+            runSimpleConvert(sourceFile, jobOutputDirectory, List.of("--writer"), "txt:Text", "LibreOffice DOCX→TXT");
+        } else if (("docx".equals(sourceExt) || "doc".equals(sourceExt)) && "html".equals(target)) {
+            runSimpleConvert(sourceFile, jobOutputDirectory, List.of("--writer"), "html:HTML", "LibreOffice DOCX→HTML");
+        } else if (("xlsx".equals(sourceExt) || "xls".equals(sourceExt)) && "csv".equals(target)) {
+            runSimpleConvert(sourceFile, jobOutputDirectory, List.of("--calc"), "csv", "LibreOffice XLSX→CSV");
+        } else if (("docx".equals(sourceExt) || "doc".equals(sourceExt)) && "xlsx".equals(target)) {
+            convertDocxToXlsx(sourceFile, jobOutputDirectory, baseName);
+        } else if (("xlsx".equals(sourceExt) || "xls".equals(sourceExt)) && "docx".equals(target)) {
+            runSimpleConvert(sourceFile, jobOutputDirectory, List.of("--calc"), "docx:Office Open XML Text", "LibreOffice XLSX→DOCX");
+        } else if (("docx".equals(sourceExt) || "doc".equals(sourceExt)) && ("jpg".equals(target) || "jpeg".equals(target) || "png".equals(target))) {
+            convertOfficeToImage(sourceFile, jobOutputDirectory, baseName, target, List.of("--writer"), "pdf:writer_web_pdf_Export", "LibreOffice DOCX→");
+        } else if (("xlsx".equals(sourceExt) || "xls".equals(sourceExt)) && ("jpg".equals(target) || "jpeg".equals(target) || "png".equals(target))) {
+            convertOfficeToImage(sourceFile, jobOutputDirectory, baseName, target, List.of("--calc"), "pdf:calc_pdf_Export", "LibreOffice XLSX→");
+        } else if (("jpg".equals(sourceExt) || "jpeg".equals(sourceExt) || "png".equals(sourceExt)) && "docx".equals(target)) {
+            convertImageToDocxViaPdf(sourceFile, jobOutputDirectory, baseName);
+        } else if (("jpg".equals(sourceExt) || "jpeg".equals(sourceExt) || "png".equals(sourceExt)) && "xlsx".equals(target)) {
+            convertImageToXlsxViaPdf(sourceFile, jobOutputDirectory, baseName);
+        } else if (("jpg".equals(sourceExt) || "jpeg".equals(sourceExt) || "png".equals(sourceExt))
+                && ("jpg".equals(target) || "jpeg".equals(target) || "png".equals(target))) {
+            String imageTarget = "jpeg".equals(target) ? "jpg" : target;
+            runSimpleConvert(sourceFile, jobOutputDirectory, List.of("--draw"), imageTarget, "LibreOffice Image→" + imageTarget.toUpperCase(Locale.ROOT));
         } else {
-            List<String> cmd = new ArrayList<>();
-            cmd.add(soffice);
-            cmd.add("--headless");
-            cmd.add("--nologo");
-            cmd.add("--nofirststartwizard");
+            List<String> cmd = new ArrayList<>(libreOfficeRuntime.baseSofficePrefix());
 
-            String convertToArg = target;
+            String convertToArg = resolveConvertToArg(sourceExt, target);
             if ("xlsx".equals(sourceExt) || "xls".equals(sourceExt)) {
                 cmd.add("--calc");
-                if ("docx".equals(target)) {
-                    convertToArg = "docx";
-                } else if ("pdf".equals(target)) {
-                    convertToArg = "pdf";
-                }
+            }
+            if (("jpg".equals(sourceExt) || "jpeg".equals(sourceExt) || "png".equals(sourceExt)) && "pdf".equals(target)) {
+                cmd.add("--draw");
             }
             if ("pdf".equals(sourceExt)) {
-                // Without --infilter, PDF opens in Draw (draw_pdf_import); Draw has no DOC/DOCX export.
                 String pdfInfilter = pdfImportInfilter(target);
                 if (pdfInfilter != null) {
                     cmd.add("--infilter=" + pdfInfilter);
@@ -93,7 +107,8 @@ public class LibreOfficeConversionEngine implements DocumentConversionEngine {
             runLibreOffice(cmd, "LibreOffice");
         }
 
-        Path expected = jobOutputDirectory.resolve(baseName + "." + target).normalize().toAbsolutePath();
+        String outputExt = "jpeg".equals(target) ? "jpg" : target;
+        Path expected = jobOutputDirectory.resolve(baseName + "." + outputExt).normalize().toAbsolutePath();
         if (!Files.isRegularFile(expected)) {
             throw new ConversionEngineException("Expected output missing: " + expected);
         }
@@ -106,18 +121,14 @@ public class LibreOfficeConversionEngine implements DocumentConversionEngine {
      * Writer n’expose pas en CLI de filtre d’export {@code csv} / {@code xlsx} fiable pour un ODT ; le filtre
      * {@code txt:Text} (API « Text ») produit un fichier que Calc importe puis exporte en XLSX.
      */
-    private void convertPdfToXlsxViaOdt(String soffice, Path sourcePdf, Path jobOutputDirectory, String baseName)
+    private void convertPdfToXlsxViaOdt(Path sourcePdf, Path jobOutputDirectory, String baseName)
             throws IOException, InterruptedException {
 
         Path outDir = jobOutputDirectory.toAbsolutePath().normalize();
         Path odtPath = outDir.resolve(baseName + ".odt");
         Path xlsxPath = outDir.resolve(baseName + ".xlsx");
 
-        List<String> cmd1 = new ArrayList<>();
-        cmd1.add(soffice);
-        cmd1.add("--headless");
-        cmd1.add("--nologo");
-        cmd1.add("--nofirststartwizard");
+        List<String> cmd1 = new ArrayList<>(libreOfficeRuntime.baseSofficePrefix());
         cmd1.add("--infilter=writer_pdf_import");
         cmd1.add("--convert-to");
         cmd1.add("odt:writer8");
@@ -131,7 +142,7 @@ public class LibreOfficeConversionEngine implements DocumentConversionEngine {
             throw new ConversionEngineException("PDF→ODT failed, missing: " + odtPath);
         }
 
-        convertOdtToXlsxViaPlainTextBridge(soffice, odtPath, outDir, baseName);
+        convertOdtToXlsxViaPlainTextBridge(odtPath, outDir, baseName);
         if (!Files.isRegularFile(xlsxPath)) {
             throw new ConversionEngineException("PDF→XLSX failed (ODT→TXT→XLSX), missing: " + xlsxPath);
         }
@@ -149,17 +160,158 @@ public class LibreOfficeConversionEngine implements DocumentConversionEngine {
      * ODT → fichier texte (Writer, filtre « Text »), puis → XLSX (Calc). Si {@code txt:Text} échoue, essai
      * {@code csv:Text (encoded):…} (UTF-8, séparateur virgule).
      */
-    private void convertOdtToXlsxViaPlainTextBridge(String soffice, Path odtPath, Path outDir, String baseName)
+    private void convertPdfToTxtViaOdt(Path sourcePdf, Path jobOutputDirectory, String baseName)
+            throws IOException, InterruptedException {
+        Path outDir = jobOutputDirectory.toAbsolutePath().normalize();
+        Path odtPath = outDir.resolve(baseName + ".odt");
+        Path txtPath = outDir.resolve(baseName + ".txt");
+
+        List<String> cmd1 = new ArrayList<>(libreOfficeRuntime.baseSofficePrefix());
+        cmd1.add("--infilter=writer_pdf_import");
+        cmd1.add("--convert-to");
+        cmd1.add("odt:writer8");
+        cmd1.add("--outdir");
+        cmd1.add(outDir.toString());
+        cmd1.add(sourcePdf.toAbsolutePath().toString());
+        runLibreOffice(cmd1, "LibreOffice PDF→ODT");
+
+        if (!Files.isRegularFile(odtPath)) {
+            throw new ConversionEngineException("PDF→ODT failed, missing: " + odtPath);
+        }
+
+        List<String> toTxt = new ArrayList<>(libreOfficeRuntime.baseSofficePrefix());
+        toTxt.add("--writer");
+        toTxt.add("--convert-to");
+        toTxt.add("txt:Text");
+        toTxt.add("--outdir");
+        toTxt.add(outDir.toString());
+        toTxt.add(odtPath.toString());
+        runLibreOffice(toTxt, "LibreOffice ODT→TXT");
+
+        if (!Files.isRegularFile(txtPath)) {
+            throw new ConversionEngineException("PDF→TXT failed, missing: " + txtPath);
+        }
+
+        try {
+            Files.deleteIfExists(odtPath);
+        } catch (IOException ignored) {
+            // best-effort
+        }
+    }
+
+    private void convertPdfToImage(Path sourcePdf, Path jobOutputDirectory, String baseName, String target)
+            throws IOException, InterruptedException {
+        String imageTarget = "jpeg".equals(target) ? "jpg" : target;
+        runSimpleConvert(sourcePdf, jobOutputDirectory, List.of("--draw"), imageTarget, "LibreOffice PDF→" + imageTarget.toUpperCase(Locale.ROOT));
+    }
+
+    /** DOCX → texte tabulaire → XLSX (Writer puis Calc). */
+    private void convertDocxToXlsx(Path sourceDocx, Path jobOutputDirectory, String baseName)
+            throws IOException, InterruptedException {
+        Path outDir = jobOutputDirectory.toAbsolutePath().normalize();
+        Path xlsxPath = outDir.resolve(baseName + ".xlsx");
+        Path txtPath = outDir.resolve(baseName + ".txt");
+        Path csvPath = outDir.resolve(baseName + ".csv");
+
+        runSimpleConvert(sourceDocx, outDir, List.of("--writer"), "txt:Text", "LibreOffice DOCX→TXT");
+        Path calcInput = Files.isRegularFile(txtPath) ? txtPath : null;
+        if (calcInput == null) {
+            runSimpleConvert(sourceDocx, outDir, List.of("--writer"), "csv:Text (encoded):UTF-8,44,34,UTF-8", "LibreOffice DOCX→CSV");
+            calcInput = Files.isRegularFile(csvPath) ? csvPath : null;
+        }
+        if (calcInput == null) {
+            throw new ConversionEngineException("DOCX→XLSX impossible (ni .txt ni .csv produits).");
+        }
+        runSimpleConvert(calcInput, outDir, List.of("--calc"), "xlsx:Calc MS Excel 2007 XML", "LibreOffice texte→XLSX");
+        if (!Files.isRegularFile(xlsxPath)) {
+            throw new ConversionEngineException("DOCX→XLSX failed, missing: " + xlsxPath);
+        }
+        try {
+            Files.deleteIfExists(txtPath);
+            Files.deleteIfExists(csvPath);
+        } catch (IOException ignored) {
+            // best-effort
+        }
+    }
+
+    /** Image → PDF (Draw) → DOCX (Writer). */
+    private void convertImageToDocxViaPdf(Path sourceImage, Path jobOutputDirectory, String baseName)
+            throws IOException, InterruptedException {
+        Path outDir = jobOutputDirectory.toAbsolutePath().normalize();
+        Path pdfPath = outDir.resolve(baseName + ".pdf");
+        runSimpleConvert(sourceImage, outDir, List.of("--draw"), "pdf", "LibreOffice Image→PDF");
+        if (!Files.isRegularFile(pdfPath)) {
+            throw new ConversionEngineException("Image→PDF failed, missing: " + pdfPath);
+        }
+        List<String> cmd = new ArrayList<>(libreOfficeRuntime.baseSofficePrefix());
+        cmd.add("--infilter=writer_pdf_import");
+        cmd.add("--convert-to");
+        cmd.add("docx:Office Open XML Text");
+        cmd.add("--outdir");
+        cmd.add(outDir.toString());
+        cmd.add(pdfPath.toString());
+        runLibreOffice(cmd, "LibreOffice PDF→DOCX");
+        try {
+            Files.deleteIfExists(pdfPath);
+        } catch (IOException ignored) {
+            // best-effort
+        }
+    }
+
+    /** Image → PDF (Draw) → XLSX (Writer/Calc). */
+    private void convertImageToXlsxViaPdf(Path sourceImage, Path jobOutputDirectory, String baseName)
+            throws IOException, InterruptedException {
+        Path outDir = jobOutputDirectory.toAbsolutePath().normalize();
+        Path pdfPath = outDir.resolve(baseName + ".pdf");
+        runSimpleConvert(sourceImage, outDir, List.of("--draw"), "pdf", "LibreOffice Image→PDF");
+        if (!Files.isRegularFile(pdfPath)) {
+            throw new ConversionEngineException("Image→PDF failed, missing: " + pdfPath);
+        }
+        convertPdfToXlsxViaOdt(pdfPath, outDir, baseName);
+        try {
+            Files.deleteIfExists(pdfPath);
+        } catch (IOException ignored) {
+            // best-effort
+        }
+    }
+
+    /** Office → PDF → image (Draw). */
+    private void convertOfficeToImage(Path sourceFile, Path jobOutputDirectory, String baseName, String target,
+                                      List<String> moduleFlags, String pdfExportFilter, String labelPrefix)
+            throws IOException, InterruptedException {
+        Path outDir = jobOutputDirectory.toAbsolutePath().normalize();
+        Path pdfPath = outDir.resolve(baseName + ".pdf");
+        runSimpleConvert(sourceFile, outDir, moduleFlags, pdfExportFilter, labelPrefix + "PDF");
+        if (!Files.isRegularFile(pdfPath)) {
+            throw new ConversionEngineException(labelPrefix + "PDF failed, missing: " + pdfPath);
+        }
+        convertPdfToImage(pdfPath, outDir, baseName, target);
+        try {
+            Files.deleteIfExists(pdfPath);
+        } catch (IOException ignored) {
+            // best-effort
+        }
+    }
+
+    private void runSimpleConvert(Path sourceFile, Path jobOutputDirectory, List<String> moduleFlags, String convertTo, String label)
+            throws IOException, InterruptedException {
+        List<String> cmd = new ArrayList<>(libreOfficeRuntime.baseSofficePrefix());
+        cmd.addAll(moduleFlags);
+        cmd.add("--convert-to");
+        cmd.add(convertTo);
+        cmd.add("--outdir");
+        cmd.add(jobOutputDirectory.toAbsolutePath().toString());
+        cmd.add(sourceFile.toAbsolutePath().toString());
+        runLibreOffice(cmd, label);
+    }
+
+    private void convertOdtToXlsxViaPlainTextBridge(Path odtPath, Path outDir, String baseName)
             throws IOException, InterruptedException {
         Path txtPath = outDir.resolve(baseName + ".txt");
         Path csvPath = outDir.resolve(baseName + ".csv");
 
-        List<String> toTxt = new ArrayList<>();
-        toTxt.add(soffice);
+        List<String> toTxt = new ArrayList<>(libreOfficeRuntime.baseSofficePrefix());
         toTxt.add("--writer");
-        toTxt.add("--headless");
-        toTxt.add("--nologo");
-        toTxt.add("--nofirststartwizard");
         toTxt.add("--convert-to");
         toTxt.add("txt:Text");
         toTxt.add("--outdir");
@@ -175,12 +327,8 @@ public class LibreOfficeConversionEngine implements DocumentConversionEngine {
 
         Path calcInput = Files.isRegularFile(txtPath) ? txtPath : null;
         if (calcInput == null) {
-            List<String> toCsv = new ArrayList<>();
-            toCsv.add(soffice);
+            List<String> toCsv = new ArrayList<>(libreOfficeRuntime.baseSofficePrefix());
             toCsv.add("--writer");
-            toCsv.add("--headless");
-            toCsv.add("--nologo");
-            toCsv.add("--nofirststartwizard");
             toCsv.add("--convert-to");
             toCsv.add("csv:Text (encoded):UTF-8,44,34,UTF-8");
             toCsv.add("--outdir");
@@ -196,12 +344,8 @@ public class LibreOfficeConversionEngine implements DocumentConversionEngine {
                     "ODT→fichier tabulaire impossible (ni .txt ni .csv produits). Vérifiez LibreOffice Writer dans l’image.");
         }
 
-        List<String> toXlsx = new ArrayList<>();
-        toXlsx.add(soffice);
+        List<String> toXlsx = new ArrayList<>(libreOfficeRuntime.baseSofficePrefix());
         toXlsx.add("--calc");
-        toXlsx.add("--headless");
-        toXlsx.add("--nologo");
-        toXlsx.add("--nofirststartwizard");
         toXlsx.add("--convert-to");
         toXlsx.add("xlsx:Calc MS Excel 2007 XML");
         toXlsx.add("--outdir");
@@ -213,6 +357,21 @@ public class LibreOfficeConversionEngine implements DocumentConversionEngine {
     }
 
     private void runLibreOffice(List<String> command, String labelForLog) throws IOException, InterruptedException {
+        libreOfficeRuntime.runExclusive(() -> {
+            try {
+                executeLibreOfficeProcess(command, labelForLog);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new ConversionEngineException(labelForLog + " interrompu", e);
+            } catch (IOException e) {
+                throw new ConversionEngineException(labelForLog + " I/O: " + e.getMessage(), e);
+            }
+        });
+    }
+
+    private void executeLibreOfficeProcess(List<String> command, String labelForLog)
+            throws IOException, InterruptedException {
+        long started = System.nanoTime();
         ProcessBuilder pb = new ProcessBuilder(command);
         pb.redirectErrorStream(true);
         Process process = pb.start();
@@ -225,12 +384,15 @@ public class LibreOfficeConversionEngine implements DocumentConversionEngine {
 
         int exit = process.exitValue();
         String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8).trim();
+        long elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started);
         if (exit != 0) {
-            log.error("{} exit code {} — output: {}", labelForLog, exit, truncate(output));
+            log.error("{} exit code {} ({} ms) — output: {}", labelForLog, exit, elapsedMs, truncate(output));
             throw new ConversionEngineException(labelForLog + " failed (exit " + exit + "): " + truncate(output));
         }
         if (!output.isEmpty()) {
-            log.debug("{} stdout: {}", labelForLog, truncate(output));
+            log.debug("{} stdout ({} ms): {}", labelForLog, elapsedMs, truncate(output));
+        } else {
+            log.info("{} terminé en {} ms", labelForLog, elapsedMs);
         }
         if (looksLikeLibreOfficeConversionFailure(output)) {
             throw new ConversionEngineException(labelForLog + ": " + truncate(output));
@@ -256,7 +418,7 @@ public class LibreOfficeConversionEngine implements DocumentConversionEngine {
      */
     private static String pdfImportInfilter(String targetLower) {
         return switch (targetLower) {
-            case "doc", "docx" -> "writer_pdf_import";
+            case "doc", "docx", "txt", "html" -> "writer_pdf_import";
             default -> null;
         };
     }
@@ -265,8 +427,56 @@ public class LibreOfficeConversionEngine implements DocumentConversionEngine {
         return switch (targetLower) {
             case "doc" -> "doc:MS Word 97";
             case "docx" -> "docx:Office Open XML Text";
+            case "jpg", "jpeg" -> "jpg";
+            case "png" -> "png";
+            case "txt" -> "txt:Text";
             default -> targetLower;
         };
+    }
+
+    /** Filtres d'export explicites (souvent plus rapides que le format générique). */
+    private static String resolveConvertToArg(String sourceExt, String targetLower) {
+        if ("docx".equals(sourceExt) && "pdf".equals(targetLower)) {
+            return "pdf:writer_web_pdf_Export";
+        }
+        if (("xlsx".equals(sourceExt) || "xls".equals(sourceExt)) && "pdf".equals(targetLower)) {
+            return "pdf:calc_pdf_Export";
+        }
+        if ("pdf".equals(sourceExt)) {
+            return pdfExportConvertTo(targetLower);
+        }
+        if (("jpg".equals(sourceExt) || "jpeg".equals(sourceExt) || "png".equals(sourceExt)) && "pdf".equals(targetLower)) {
+            return "pdf";
+        }
+        return targetLower;
+    }
+
+    /**
+     * Conversion minimale au démarrage pour chauffer LibreOffice (évite le cold start sur la 1re requête utilisateur).
+     */
+    public void runWarmupConversion() {
+        if (!libreOfficeRuntime.isListenerReady()) {
+            log.debug("Skip LibreOffice warmup: listener not ready");
+            return;
+        }
+        try {
+            Path warmupDir = Files.createTempDirectory("lo-warmup-");
+            Path source = warmupDir.resolve("warmup.txt");
+            Files.writeString(source, "QualiGED warmup");
+            convert(source, warmupDir, "PDF");
+            Files.walk(warmupDir)
+                    .sorted((a, b) -> b.compareTo(a))
+                    .forEach(p -> {
+                        try {
+                            Files.deleteIfExists(p);
+                        } catch (IOException ignored) {
+                            // best-effort
+                        }
+                    });
+            log.info("LibreOffice warmup conversion completed");
+        } catch (Exception e) {
+            log.warn("LibreOffice warmup failed (non-fatal): {}", e.getMessage());
+        }
     }
 
     private static boolean looksLikeLibreOfficeConversionFailure(String output) {

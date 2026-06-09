@@ -1,5 +1,6 @@
 package com.qualiged.document.dto;
 
+import com.qualiged.document.entity.VersionOrigin;
 import lombok.Builder;
 import lombok.Getter;
 
@@ -12,4 +13,7 @@ public class DocumentVersionResponse {
     private Integer versionNumber;
     private String fileName;
     private LocalDateTime uploadedAt;
+    private VersionOrigin versionOrigin;
+    private String conversionTargetFormat;
+    private Integer derivedFromVersionNumber;
 }

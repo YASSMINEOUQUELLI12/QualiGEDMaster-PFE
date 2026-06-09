@@ -12,8 +12,8 @@ spring:
     show-sql: true
   servlet:
     multipart:
-      max-file-size: 10MB
-      max-request-size: 10MB
+      max-file-size: 50MB
+      max-request-size: 55MB
 
 server:
   port: 8083
@@ -24,3 +24,9 @@ jwt:
 
 upload:
   directory: ./uploads
+
+# Stockage objet MinIO via storage-service (activé par défaut en Docker)
+storage:
+  service:
+    enabled: ${STORAGE_ENABLED:true}
+    url: ${STORAGE_SERVICE_URL:http://localhost:8090}

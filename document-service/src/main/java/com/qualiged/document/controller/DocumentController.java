@@ -10,6 +10,7 @@ import com.qualiged.document.security.JwtUtil;
 import com.qualiged.document.service.DocumentService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -31,6 +32,7 @@ import org.springframework.web.bind.annotation.RequestPart;
 import java.util.List;
 import java.time.LocalDate;
 
+@Slf4j
 @RestController
 @RequestMapping("/documents")
 @RequiredArgsConstructor
@@ -63,7 +65,8 @@ public class DocumentController {
             @RequestParam(required = false) String sort,
             @RequestParam(required = false) String direction) {
         Long userId = extractUserIdFromBearer(authorization);
-        return ResponseEntity.ok(documentService.getDocuments(userId, title, type, author, status, fromDate, toDate, page, size, archived, deleted, sort, direction));
+        String role = extractRoleFromBearer(authorization);
+        return ResponseEntity.ok(documentService.getDocuments(userId, role, title, type, author, status, fromDate, toDate, page, size, archived, deleted, sort, direction));
     }
 
     @GetMapping("/{id}")
@@ -88,7 +91,8 @@ public class DocumentController {
             @RequestHeader("Authorization") String authorization,
             @PathVariable Long id) {
         Long userId = extractUserIdFromBearer(authorization);
-        documentService.deleteDocument(userId, id);
+        String role = extractRoleFromBearer(authorization);
+        documentService.deleteDocument(userId, role, id);
         return ResponseEntity.noContent().build();
     }
 
@@ -112,6 +116,21 @@ public class DocumentController {
         return ResponseEntity.ok(documentService.uploadNewDocument(userId, file, title, type, author));
     }
 
+    /**
+     * Enregistre le résultat d'une conversion comme nouvelle version du document source (MinIO + historique).
+     */
+    @PostMapping("/{id}/register-converted")
+    public ResponseEntity<DocumentResponse> registerConvertedDocument(
+            @RequestHeader("Authorization") String authorization,
+            @PathVariable Long id,
+            @RequestPart("file") MultipartFile file,
+            @RequestPart("targetFormat") String targetFormat) {
+        Long userId = extractUserIdFromBearer(authorization);
+        log.info("[Conversion] POST /documents/{}/register-converted — userId={}, file={}, size={}, target={}",
+                id, userId, file.getOriginalFilename(), file.getSize(), targetFormat);
+        return ResponseEntity.ok(documentService.registerConvertedDocument(userId, id, file, targetFormat));
+    }
+
     @GetMapping("/{id}/download")
     public ResponseEntity<Resource> download(
             @RequestHeader("Authorization") String authorization,
@@ -120,8 +139,8 @@ public class DocumentController {
         Resource resource = documentService.downloadCurrentDocument(userId, id);
         String fileName = resource.getFilename() != null ? resource.getFilename() : "document";
         return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + fileName + "\"")
-                .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                .header(HttpHeaders.CONTENT_DISPOSITION, contentDispositionInline(fileName))
+                .contentType(resolveMediaTypeFromFileName(fileName))
                 .body(resource);
     }
 
@@ -134,9 +153,48 @@ public class DocumentController {
         Resource resource = documentService.downloadVersion(userId, id, versionId);
         String fileName = resource.getFilename() != null ? resource.getFilename() : "version";
         return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + fileName + "\"")
-                .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                .header(HttpHeaders.CONTENT_DISPOSITION, contentDispositionInline(fileName))
+                .contentType(resolveMediaTypeFromFileName(fileName))
                 .body(resource);
+    }
+
+    private static MediaType resolveMediaTypeFromFileName(String fileName) {
+        if (fileName == null) {
+            return MediaType.APPLICATION_OCTET_STREAM;
+        }
+        String lower = fileName.toLowerCase();
+        if (lower.endsWith(".pdf")) {
+            return MediaType.APPLICATION_PDF;
+        }
+        if (lower.endsWith(".png")) {
+            return MediaType.IMAGE_PNG;
+        }
+        if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) {
+            return MediaType.IMAGE_JPEG;
+        }
+        if (lower.endsWith(".gif")) {
+            return MediaType.IMAGE_GIF;
+        }
+        if (lower.endsWith(".webp")) {
+            return MediaType.parseMediaType("image/webp");
+        }
+        if (lower.endsWith(".docx")) {
+            return MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+        }
+        if (lower.endsWith(".doc")) {
+            return MediaType.parseMediaType("application/msword");
+        }
+        if (lower.endsWith(".xlsx")) {
+            return MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        }
+        if (lower.endsWith(".xls")) {
+            return MediaType.parseMediaType("application/vnd.ms-excel");
+        }
+        return MediaType.APPLICATION_OCTET_STREAM;
+    }
+
+    private static String contentDispositionInline(String fileName) {
+        return "inline; filename=\"" + fileName.replace("\"", "") + "\"";
     }
 
     @PatchMapping("/{id}/status")
@@ -176,5 +234,10 @@ public class DocumentController {
     private Long extractUserIdFromBearer(String authorization) {
         String token = authorization.replace("Bearer ", "").trim();
         return jwtUtil.extractUserId(token);
+    }
+
+    private String extractRoleFromBearer(String authorization) {
+        String token = authorization.replace("Bearer ", "").trim();
+        return jwtUtil.extractRole(token);
     }
 }

@@ -15,17 +15,22 @@ import java.time.LocalDate;
 public interface DocumentService {
     DocumentResponse createDocument(Long userId, DocumentCreateRequest request);
 
-    DocumentSearchResponse getDocuments(Long userId, String title, String type, String author, DocumentStatus status, LocalDate fromDate, LocalDate toDate, int page, int size, boolean archived, boolean deleted, String sort, String direction);
+    DocumentSearchResponse getDocuments(Long userId, String role, String title, String type, String author, DocumentStatus status, LocalDate fromDate, LocalDate toDate, int page, int size, boolean archived, boolean deleted, String sort, String direction);
 
     DocumentResponse getDocument(Long userId, Long id);
 
     DocumentResponse updateDocument(Long userId, Long id, DocumentUpdateRequest request);
 
-    void deleteDocument(Long userId, Long id);
+    void deleteDocument(Long userId, String role, Long id);
 
     DocumentResponse uploadDocument(Long userId, Long id, MultipartFile file);
 
     DocumentResponse uploadNewDocument(Long userId, MultipartFile file, String title, String type, String author);
+
+    /**
+     * Enregistre le résultat d'une conversion comme nouvelle version du document source.
+     */
+    DocumentResponse registerConvertedDocument(Long userId, Long sourceDocumentId, MultipartFile file, String targetFormat);
 
     Resource downloadCurrentDocument(Long userId, Long id);
 
@@ -37,7 +42,7 @@ public interface DocumentService {
 
     DocumentResponse restoreDocument(Long userId, Long id);
 
-    void softDeleteDocument(Long userId, Long id);
+    void softDeleteDocument(Long userId, String role, Long id);
 
     void hardDeleteDocument(Long userId, Long id);
 }

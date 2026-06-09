@@ -1,5 +1,6 @@
 package com.qualiged.document.service.impl;
 
+import com.qualiged.document.client.StorageServiceClient;
 import com.qualiged.document.dto.DocumentCreateRequest;
 import com.qualiged.document.dto.DocumentResponse;
 import com.qualiged.document.dto.DocumentSearchResponse;
@@ -9,17 +10,20 @@ import com.qualiged.document.dto.DocumentVersionResponse;
 import com.qualiged.document.entity.Document;
 import com.qualiged.document.entity.DocumentStatus;
 import com.qualiged.document.entity.DocumentVersion;
+import com.qualiged.document.entity.VersionOrigin;
 import com.qualiged.document.exception.NotFoundException;
 import com.qualiged.document.repository.DocumentRepository;
 import com.qualiged.document.repository.DocumentSearchPage;
 import com.qualiged.document.service.DocumentService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.ByteArrayResource;
+import org.springframework.core.io.PathResource;
+import org.springframework.core.io.Resource;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.core.io.PathResource;
-import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -30,18 +34,20 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
-import java.time.LocalDateTime;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
-import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional
 public class DocumentServiceImpl implements DocumentService {
 
     private final DocumentRepository documentRepository;
+    private final StorageServiceClient storageServiceClient;
 
     @Value("${upload.directory:./uploads}")
     private String uploadDirectory;
@@ -64,22 +70,34 @@ public class DocumentServiceImpl implements DocumentService {
 
     @Override
     @Transactional(readOnly = true)
-    public DocumentSearchResponse getDocuments(Long userId, String title, String type, String author, DocumentStatus status, LocalDate fromDate, LocalDate toDate, int page, int size, boolean archived, boolean deleted, String sort, String direction) {
+    public DocumentSearchResponse getDocuments(Long userId, String role, String title, String type, String author, DocumentStatus status, LocalDate fromDate, LocalDate toDate, int page, int size, boolean archived, boolean deleted, String sort, String direction) {
         Pageable pageable = buildPageable(page, size, sort, direction, StringUtils.hasText(title));
         DocumentStatus effectiveStatus = archived ? DocumentStatus.ARCHIVE : status;
         LocalDateTime fromDateTime = fromDate != null ? fromDate.atStartOfDay() : null;
         LocalDateTime toDateTime = toDate != null ? toDate.atTime(LocalTime.MAX) : null;
-        DocumentSearchPage searchPage = documentRepository.searchAccessible(
-                userId,
-                normalize(title),
-                normalize(type),
-                normalize(author),
-                effectiveStatus,
-                fromDateTime,
-                toDateTime,
-                deleted,
-                pageable
-        );
+        String normalizedTitle = normalize(title);
+        String normalizedType = normalize(type);
+        String normalizedAuthor = normalize(author);
+        DocumentSearchPage searchPage = isAdminRole(role)
+                ? documentRepository.searchAll(
+                        normalizedTitle,
+                        normalizedType,
+                        normalizedAuthor,
+                        effectiveStatus,
+                        fromDateTime,
+                        toDateTime,
+                        deleted,
+                        pageable)
+                : documentRepository.searchAccessible(
+                        userId,
+                        normalizedTitle,
+                        normalizedType,
+                        normalizedAuthor,
+                        effectiveStatus,
+                        fromDateTime,
+                        toDateTime,
+                        deleted,
+                        pageable);
         var resultPage = searchPage.page();
         var scores = searchPage.relevanceByDocumentId();
         return DocumentSearchResponse.builder()
@@ -111,8 +129,8 @@ public class DocumentServiceImpl implements DocumentService {
     }
 
     @Override
-    public void deleteDocument(Long userId, Long id) {
-        softDeleteDocument(userId, id);
+    public void deleteDocument(Long userId, String role, Long id) {
+        softDeleteDocument(userId, role, id);
     }
 
     @Override
@@ -123,16 +141,17 @@ public class DocumentServiceImpl implements DocumentService {
 
         Document document = getOwnedDocument(userId, id);
         int nextVersion = document.getCurrentVersion() + 1;
-        Path targetPath = buildTargetPath(userId, id, nextVersion, file.getOriginalFilename());
-        storeFile(file, targetPath);
+        String fileName = StringUtils.hasText(file.getOriginalFilename()) ? file.getOriginalFilename() : "document";
+        String storedPath = persistMultipartFile(userId, id, nextVersion, file, fileName);
 
         DocumentVersion version = DocumentVersion.builder()
                 .document(document)
                 .versionNumber(nextVersion)
-                .fileName(StringUtils.hasText(file.getOriginalFilename()) ? file.getOriginalFilename() : "document")
+                .fileName(fileName)
                 .author(document.getAuthor())
-                .storedPath(targetPath.toString())
+                .storedPath(storedPath)
                 .uploadedAt(LocalDateTime.now())
+                .versionOrigin(nextVersion == 1 ? VersionOrigin.INITIAL : VersionOrigin.REPLACEMENT)
                 .build();
 
         document.getVersions().add(version);
@@ -162,17 +181,75 @@ public class DocumentServiceImpl implements DocumentService {
     }
 
     @Override
+    public DocumentResponse registerConvertedDocument(Long userId, Long sourceDocumentId, MultipartFile file, String targetFormat) {
+        log.info("[Conversion] register-converted — début userId={}, sourceDocumentId={}, targetFormat={}",
+                userId, sourceDocumentId, targetFormat);
+
+        if (file == null || file.isEmpty()) {
+            throw new IllegalArgumentException("Le fichier converti est vide — la conversion n'a produit aucun contenu");
+        }
+        if (!StringUtils.hasText(targetFormat)) {
+            throw new IllegalArgumentException("Le format cible est obligatoire");
+        }
+
+        String normalizedTarget = targetFormat.trim().toUpperCase(Locale.ROOT);
+        Document document = getOwnedDocument(userId, sourceDocumentId);
+        int sourceVersionNumber = document.getCurrentVersion() != null ? document.getCurrentVersion() : 0;
+        if (sourceVersionNumber <= 0) {
+            throw new IllegalArgumentException(
+                    "Aucune version source sur ce document — uploadez d'abord un fichier avant de convertir");
+        }
+
+        log.info("[Conversion] register-converted — document source id={}, version courante={}, fichier source={}",
+                document.getId(), sourceVersionNumber, document.getCurrentFileName());
+
+        int nextVersion = sourceVersionNumber + 1;
+        String fileName = StringUtils.hasText(file.getOriginalFilename())
+                ? file.getOriginalFilename()
+                : suggestConvertedFileName(document, normalizedTarget);
+
+        log.info("[Conversion] register-converted — enregistrement version {} sous le nom « {} » ({} octets)",
+                nextVersion, fileName, file.getSize());
+
+        String storedPath;
+        try {
+            storedPath = persistMultipartFile(userId, sourceDocumentId, nextVersion, file, fileName);
+        } catch (RuntimeException e) {
+            log.error("[Conversion] register-converted — échec stockage fichier converti: {}", e.getMessage(), e);
+            throw e;
+        }
+
+        DocumentVersion version = DocumentVersion.builder()
+                .document(document)
+                .versionNumber(nextVersion)
+                .fileName(fileName)
+                .author(document.getAuthor())
+                .storedPath(storedPath)
+                .uploadedAt(LocalDateTime.now())
+                .versionOrigin(VersionOrigin.CONVERSION)
+                .conversionTargetFormat(normalizedTarget)
+                .derivedFromVersionNumber(sourceVersionNumber)
+                .build();
+
+        document.getVersions().add(version);
+        document.setCurrentVersion(nextVersion);
+        document.setCurrentFileName(fileName);
+        document.setCurrentStoredPath(storedPath);
+        document.setConversionTargetFormat(normalizedTarget);
+
+        Document saved = documentRepository.save(document);
+        log.info("[Conversion] register-converted — succès docId={}, nouvelle version={}, storedPath={}",
+                saved.getId(), nextVersion, storedPath);
+        return toResponse(saved);
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public Resource downloadCurrentDocument(Long userId, Long id) {
         Document document = getOwnedDocument(userId, id);
-        if (!StringUtils.hasText(document.getCurrentStoredPath())) {
-            throw new NotFoundException("Aucun fichier n'est associé à ce document");
-        }
-        PathResource resource = new PathResource(Paths.get(document.getCurrentStoredPath()));
-        if (!resource.exists() || !resource.isReadable()) {
-            throw new NotFoundException("Fichier introuvable");
-        }
-        return resource;
+        log.info("[Conversion] download — document id={}, version={}, path={}",
+                id, document.getCurrentVersion(), document.getCurrentStoredPath());
+        return loadStoredResource(document.getCurrentStoredPath(), document.getCurrentFileName());
     }
 
     @Override
@@ -183,11 +260,9 @@ public class DocumentServiceImpl implements DocumentService {
                 .filter(v -> versionId.equals(v.getId()))
                 .findFirst()
                 .orElseThrow(() -> new NotFoundException("Version introuvable"));
-        PathResource resource = new PathResource(Paths.get(version.getStoredPath()));
-        if (!resource.exists() || !resource.isReadable()) {
-            throw new NotFoundException("Fichier de version introuvable");
-        }
-        return resource;
+        log.debug("[Conversion] download-version — document id={}, versionId={}, path={}",
+                id, versionId, version.getStoredPath());
+        return loadStoredResource(version.getStoredPath(), version.getFileName());
     }
 
     @Override
@@ -228,8 +303,8 @@ public class DocumentServiceImpl implements DocumentService {
     }
 
     @Override
-    public void softDeleteDocument(Long userId, Long id) {
-        Document document = getOwnedDocument(userId, id);
+    public void softDeleteDocument(Long userId, String role, Long id) {
+        Document document = getAccessibleDocument(userId, role, id);
         document.setDeleted(true);
         documentRepository.save(document);
     }
@@ -243,9 +318,61 @@ public class DocumentServiceImpl implements DocumentService {
         documentRepository.delete(document);
     }
 
+    private static boolean isAdminRole(String role) {
+        return role != null && "ADMIN".equalsIgnoreCase(role.trim());
+    }
+
     private Document getOwnedDocument(Long userId, Long id) {
         return documentRepository.findAccessibleById(id, userId)
                 .orElseThrow(() -> new NotFoundException("Document non trouvé"));
+    }
+
+    private Document getAccessibleDocument(Long userId, String role, Long id) {
+        if (isAdminRole(role)) {
+            return documentRepository.findById(id)
+                    .orElseThrow(() -> new NotFoundException("Document non trouvé"));
+        }
+        return getOwnedDocument(userId, id);
+    }
+
+    private String persistMultipartFile(Long userId, Long documentId, Integer version, MultipartFile file, String fileName) {
+        if (storageServiceClient.isEnabled()) {
+            try {
+                String objectName = storageServiceClient.upload(file);
+                log.info("[Conversion] stockage MinIO — docId={}, version={}, objectName={}", documentId, version, objectName);
+                return StorageServiceClient.STORED_PATH_PREFIX + objectName;
+            } catch (RuntimeException e) {
+                log.warn("[Conversion] MinIO indisponible, repli stockage local: {}", e.getMessage());
+            }
+        }
+        Path targetPath = buildTargetPath(userId, documentId, version, fileName);
+        storeFile(file, targetPath);
+        log.info("[Conversion] stockage local — docId={}, version={}, path={}", documentId, version, targetPath);
+        return targetPath.toString();
+    }
+
+    private Resource loadStoredResource(String storedPath, String fileName) {
+        if (!StringUtils.hasText(storedPath)) {
+            throw new NotFoundException("Aucun fichier n'est associé à ce document");
+        }
+        if (storedPath.startsWith(StorageServiceClient.STORED_PATH_PREFIX)) {
+            String objectName = storedPath.substring(StorageServiceClient.STORED_PATH_PREFIX.length());
+            try {
+                Resource resource = storageServiceClient.download(objectName);
+                if (resource instanceof ByteArrayResource byteResource) {
+                    return new NamedByteArrayResource(byteResource.getByteArray(), fileName);
+                }
+                return resource;
+            } catch (RuntimeException e) {
+                log.error("[Conversion] download MinIO échoué pour objectName={}: {}", objectName, e.getMessage());
+                throw new NotFoundException("Fichier introuvable dans le stockage MinIO: " + e.getMessage());
+            }
+        }
+        PathResource resource = new PathResource(Paths.get(storedPath));
+        if (!resource.exists() || !resource.isReadable()) {
+            throw new NotFoundException("Fichier introuvable sur le disque: " + storedPath);
+        }
+        return resource;
     }
 
     private Path buildTargetPath(Long userId, Long documentId, Integer version, String originalFileName) {
@@ -264,12 +391,16 @@ public class DocumentServiceImpl implements DocumentService {
         try {
             Files.copy(file.getInputStream(), targetPath, StandardCopyOption.REPLACE_EXISTING);
         } catch (IOException e) {
-            throw new RuntimeException("Erreur lors de l'enregistrement du fichier", e);
+            throw new RuntimeException("Erreur lors de l'enregistrement du fichier: " + e.getMessage(), e);
         }
     }
 
     private void deletePhysicalFile(String storedPath) {
         if (!StringUtils.hasText(storedPath)) {
+            return;
+        }
+        if (storedPath.startsWith(StorageServiceClient.STORED_PATH_PREFIX)) {
+            storageServiceClient.delete(storedPath.substring(StorageServiceClient.STORED_PATH_PREFIX.length()));
             return;
         }
         try {
@@ -279,11 +410,27 @@ public class DocumentServiceImpl implements DocumentService {
         }
     }
 
+    private static String suggestConvertedFileName(Document document, String targetFormat) {
+        String base = document.getCurrentFileName();
+        if (StringUtils.hasText(base)) {
+            int i = base.lastIndexOf('.');
+            if (i > 0) {
+                base = base.substring(0, i);
+            }
+        } else if (StringUtils.hasText(document.getTitle())) {
+            base = document.getTitle().replaceAll("[^a-zA-Z0-9._\\-]", "_");
+        } else {
+            base = "document";
+        }
+        return base + "." + targetFormat.toLowerCase(Locale.ROOT);
+    }
+
     private DocumentResponse toResponse(Document document) {
         return toResponse(document, null);
     }
 
     private DocumentResponse toResponse(Document document, Double relevanceScore) {
+        String storedPath = document.getCurrentStoredPath();
         return DocumentResponse.builder()
                 .id(document.getId())
                 .title(document.getTitle())
@@ -295,17 +442,30 @@ public class DocumentServiceImpl implements DocumentService {
                 .statut(document.getStatut())
                 .currentVersion(document.getCurrentVersion())
                 .currentFileName(document.getCurrentFileName())
+                .storageObjectKey(extractStorageObjectKey(storedPath))
                 .validationComment(document.getValidationComment())
                 .validationDate(document.getValidationDate())
                 .deleted(document.isDeleted())
+                .sourceDocumentId(document.getSourceDocumentId())
+                .conversionTargetFormat(document.getConversionTargetFormat())
                 .relevanceScore(relevanceScore)
                 .versions(document.getVersions().stream().map(v -> DocumentVersionResponse.builder()
                         .id(v.getId())
                         .versionNumber(v.getVersionNumber())
                         .fileName(v.getFileName())
                         .uploadedAt(v.getUploadedAt())
+                        .versionOrigin(v.getVersionOrigin())
+                        .conversionTargetFormat(v.getConversionTargetFormat())
+                        .derivedFromVersionNumber(v.getDerivedFromVersionNumber())
                         .build()).toList())
                 .build();
+    }
+
+    private static String extractStorageObjectKey(String storedPath) {
+        if (!StringUtils.hasText(storedPath) || !storedPath.startsWith(StorageServiceClient.STORED_PATH_PREFIX)) {
+            return null;
+        }
+        return storedPath.substring(StorageServiceClient.STORED_PATH_PREFIX.length());
     }
 
     private String normalize(String value) {
@@ -330,5 +490,20 @@ public class DocumentServiceImpl implements DocumentService {
             }
         }
         return PageRequest.of(p, s, Sort.by(dir, sort.trim()));
+    }
+
+    /** Resource avec nom de fichier pour Content-Disposition. */
+    private static final class NamedByteArrayResource extends ByteArrayResource {
+        private final String filename;
+
+        private NamedByteArrayResource(byte[] byteArray, String filename) {
+            super(byteArray);
+            this.filename = filename;
+        }
+
+        @Override
+        public String getFilename() {
+            return filename;
+        }
     }
 }

@@ -46,6 +46,48 @@ public class DocumentRepositoryCustomImpl implements DocumentRepositoryCustom {
     }
 
     @Override
+    public DocumentSearchPage searchAll(
+            String searchText,
+            String type,
+            String author,
+            DocumentStatus status,
+            LocalDateTime fromDate,
+            LocalDateTime toDate,
+            boolean deleted,
+            Pageable pageable
+    ) {
+        FullTextMode ftMode = resolveFullTextMode(searchText);
+        boolean useFullText = ftMode != FullTextMode.NONE;
+        String ftParam = useFullText ? fullTextParameter(ftMode, searchText) : null;
+        String againstClause = useFullText ? againstClause(ftMode) : null;
+
+        MapSqlParameterSource params = new MapSqlParameterSource();
+        params.addValue("deleted", deleted);
+
+        StringBuilder where = new StringBuilder(
+                " WHERE d.deleted = :deleted AND d.source_document_id IS NULL "
+        );
+        appendCommonFilters(where, params, type, author, status, fromDate, toDate);
+
+        if (useFullText) {
+            where.append(" AND MATCH(").append(MATCH_COLUMNS).append(") AGAINST(:ft ").append(againstClause).append(") ");
+            params.addValue("ft", ftParam);
+        }
+
+        String fromClause = " FROM documents d " + where;
+
+        try {
+            return executeSearch(fromClause, params, pageable, useFullText, againstClause);
+        } catch (DataAccessException ex) {
+            if (useFullText && isMissingFullTextIndex(ex)) {
+                return searchAllWithMultiColumnLike(
+                        searchText, type, author, status, fromDate, toDate, deleted, pageable);
+            }
+            throw ex;
+        }
+    }
+
+    @Override
     public DocumentSearchPage searchAccessible(
             Long userId,
             String searchText,
@@ -67,29 +109,13 @@ public class DocumentRepositoryCustomImpl implements DocumentRepositoryCustom {
         params.addValue("deleted", deleted);
 
         StringBuilder where = new StringBuilder(
-                " WHERE (d.owner_id = :userId OR d.owner_id IS NULL) AND d.deleted = :deleted "
+                " WHERE ((COALESCE(NULLIF(d.owner_id, 0), d.user_id) = :userId "
+                        + " OR COALESCE(NULLIF(d.owner_id, 0), d.user_id) IS NULL) "
+                        + " AND d.deleted = :deleted "
+                        + " AND d.source_document_id IS NULL) "
         );
 
-        if (StringUtils.hasText(type)) {
-            where.append(" AND LOWER(d.type) = LOWER(:type) ");
-            params.addValue("type", type.trim());
-        }
-        if (StringUtils.hasText(author)) {
-            where.append(" AND LOWER(d.author) LIKE LOWER(:authorLike) ");
-            params.addValue("authorLike", "%" + author.trim() + "%");
-        }
-        if (status != null) {
-            where.append(" AND d.statut = :statut ");
-            params.addValue("statut", status.name());
-        }
-        if (fromDate != null) {
-            where.append(" AND d.date_creation >= :fromDate ");
-            params.addValue("fromDate", fromDate);
-        }
-        if (toDate != null) {
-            where.append(" AND d.date_creation <= :toDate ");
-            params.addValue("toDate", toDate);
-        }
+        appendCommonFilters(where, params, type, author, status, fromDate, toDate);
 
         if (useFullText) {
             where.append(" AND MATCH(").append(MATCH_COLUMNS).append(") AGAINST(:ft ").append(againstClause).append(") ");
@@ -107,6 +133,32 @@ public class DocumentRepositoryCustomImpl implements DocumentRepositoryCustom {
             }
             throw ex;
         }
+    }
+
+    private DocumentSearchPage searchAllWithMultiColumnLike(
+            String searchText,
+            String type,
+            String author,
+            DocumentStatus status,
+            LocalDateTime fromDate,
+            LocalDateTime toDate,
+            boolean deleted,
+            Pageable pageable
+    ) {
+        MapSqlParameterSource params = new MapSqlParameterSource();
+        params.addValue("deleted", deleted);
+        params.addValue("textQ", "%" + searchText.trim().toLowerCase() + "%");
+
+        StringBuilder where = new StringBuilder(
+                " WHERE d.deleted = :deleted AND d.source_document_id IS NULL "
+                        + " AND (LOWER(IFNULL(d.title,'')) LIKE :textQ "
+                        + " OR LOWER(IFNULL(d.description,'')) LIKE :textQ "
+                        + " OR LOWER(IFNULL(d.contenu,'')) LIKE :textQ) "
+        );
+        appendCommonFilters(where, params, type, author, status, fromDate, toDate);
+
+        String fromClause = " FROM documents d " + where;
+        return executeSearch(fromClause, params, pageable, false, null);
     }
 
     private DocumentSearchPage executeSearch(
@@ -174,18 +226,21 @@ public class DocumentRepositoryCustomImpl implements DocumentRepositoryCustom {
         params.addValue("textQ", "%" + searchText.trim().toLowerCase() + "%");
 
         StringBuilder where = new StringBuilder(
-                " WHERE (d.owner_id = :userId OR d.owner_id IS NULL) AND d.deleted = :deleted "
+                " WHERE ((COALESCE(NULLIF(d.owner_id, 0), d.user_id) = :userId "
+                        + " OR COALESCE(NULLIF(d.owner_id, 0), d.user_id) IS NULL) "
+                        + " AND d.deleted = :deleted "
+                        + " AND d.source_document_id IS NULL) "
                         + " AND (LOWER(IFNULL(d.title,'')) LIKE :textQ "
                         + " OR LOWER(IFNULL(d.description,'')) LIKE :textQ "
                         + " OR LOWER(IFNULL(d.contenu,'')) LIKE :textQ) "
         );
-        appendFilters(where, params, type, author, status, fromDate, toDate);
+        appendCommonFilters(where, params, type, author, status, fromDate, toDate);
 
         String fromClause = " FROM documents d " + where;
         return executeSearch(fromClause, params, pageable, false, null);
     }
 
-    private static void appendFilters(
+    private static void appendCommonFilters(
             StringBuilder where,
             MapSqlParameterSource params,
             String type,

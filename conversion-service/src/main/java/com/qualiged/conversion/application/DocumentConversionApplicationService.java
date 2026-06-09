@@ -46,7 +46,7 @@ public class DocumentConversionApplicationService {
         if (!conversionEngine.supports(ext, targetFormat)) {
             log.warn("Unsupported conversion: ext={}, target={}", ext, targetFormat);
             return ConvertDocumentResponse.failure(
-                    "Conversion non supportée (DOCX→PDF, PDF→Office, Excel→PDF/Word, JPG/JPEG/PNG→PDF, image→DOCX via OCR).",
+                    "Conversion non supportée pour cette combinaison source / format cible.",
                     "UNSUPPORTED_CONVERSION");
         }
 
@@ -89,6 +89,10 @@ public class DocumentConversionApplicationService {
      * Accepts an uploaded file from the UI and converts it to a target format.
      */
     public UploadedConversionResult convertUploadedFile(MultipartFile file, String targetFormat) {
+        log.info("[Conversion] convert-upload — début name={}, size={}, target={}",
+                file != null ? file.getOriginalFilename() : null,
+                file != null ? file.getSize() : 0,
+                targetFormat);
         if (file == null || file.isEmpty()) {
             throw new IllegalArgumentException("Fichier vide");
         }
@@ -99,8 +103,10 @@ public class DocumentConversionApplicationService {
         String normalizedTarget = normalizeTargetFormat(targetFormat);
         String sourceExt = extension(Paths.get(original)).toLowerCase(Locale.ROOT);
         if (!conversionEngine.supports(sourceExt, normalizedTarget)) {
+            log.warn("[Conversion] combinaison non supportée: {} → {}", sourceExt, normalizedTarget);
             throw new IllegalArgumentException("Conversion non supportée: " + sourceExt + " → " + normalizedTarget);
         }
+        log.info("[Conversion] combinaison acceptée: {} → {}", sourceExt, normalizedTarget);
         String safeName = sanitizeUploadFileName(original, sourceExt);
         Path outputRoot = Paths.get(properties.getOutputDirectory()).normalize().toAbsolutePath();
         try {
@@ -116,16 +122,20 @@ public class DocumentConversionApplicationService {
         try {
             Files.createDirectories(stagingDir);
             Files.copy(file.getInputStream(), source, StandardCopyOption.REPLACE_EXISTING);
+            log.info("[Conversion] fichier source copié dans {}", source);
 
             ConvertDocumentResponse resp = convert(ConvertDocumentRequest.builder()
                     .sourcePath(source.toAbsolutePath().toString())
                     .targetFormat(normalizedTarget)
                     .build());
             if (!resp.isSuccess()) {
+                log.error("[Conversion] moteur a refusé: code={}, message={}", resp.getErrorCode(), resp.getMessage());
                 throw new ConversionEngineException(resp.getMessage() != null ? resp.getMessage() : "Conversion refusée");
             }
             outputPath = Paths.get(resp.getOutputPath());
             String outputFileName = suggestOutputFileName(original, normalizedTarget);
+            log.info("[Conversion] convert-upload — succès output={}, bytes={}",
+                    outputFileName, Files.size(outputPath));
             return new UploadedConversionResult(
                     Files.readAllBytes(outputPath),
                     outputFileName,

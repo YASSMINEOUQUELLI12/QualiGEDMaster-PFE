@@ -28,6 +28,10 @@ logging:
 conversion:
   output-directory: ${CONVERSION_OUTPUT_DIR:./conversion-output}
   libreoffice-path: ${LIBREOFFICE_PATH:soffice}
+  libreoffice-profile-directory: ${LIBREOFFICE_PROFILE:/tmp/lo-conversion-profile}
+  libreoffice-listener-enabled: ${LIBREOFFICE_LISTENER_ENABLED:true}
+  libreoffice-listener-port: ${LIBREOFFICE_LISTENER_PORT:8100}
+  libreoffice-listener-warmup-seconds: ${LIBREOFFICE_LISTENER_WARMUP_SECONDS:2}
   ocr-service-base-url: ${OCR_SERVICE_URL:http://localhost:8087}
   process-timeout-seconds: ${CONVERSION_TIMEOUT_SECONDS:600}
   # Example production: [ "/mnt/ged/incoming", "/var/ged/staging" ]

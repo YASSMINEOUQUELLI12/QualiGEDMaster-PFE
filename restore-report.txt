@@ -1,0 +1,5 @@
+﻿Synced TS from PROJECT-1 reference
+Synced HTML from PROJECT-1
+Added doc-panel--revealed CSS
+TS_SIZE=17809
+SUCCESS=True

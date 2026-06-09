@@ -2,6 +2,7 @@ package com.qualiged.storage.service;
 
 import com.qualiged.storage.dto.FileInfoResponse;
 import com.qualiged.storage.dto.FileUploadResponse;
+import com.qualiged.storage.dto.StorageStatsResponse;
 import com.qualiged.storage.dto.FileUrlResponse;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -19,6 +20,8 @@ public interface MinioService {
     void deleteFile(String objectName);
 
     List<FileInfoResponse> listFiles();
+
+    StorageStatsResponse getStats();
 
     FileUrlResponse getFileUrl(String objectName);
 

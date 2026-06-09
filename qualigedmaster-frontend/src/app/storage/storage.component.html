@@ -1,0 +1,197 @@
+<div class="storage-page">
+  <header class="storage-header">
+    <div class="storage-header__brand">
+      <div class="storage-header__icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/>
+        </svg>
+      </div>
+      <div class="storage-header__text">
+        <h1>Administration du stockage</h1>
+        <p>Supervision technique MinIO — réservé aux administrateurs. La gestion documentaire se fait dans le module Documents.</p>
+      </div>
+    </div>
+    <div class="storage-header__filter">
+      <select class="period-select" [value]="periodDays" (change)="onPeriodChange($event)" aria-label="Période d'affichage">
+        <option *ngFor="let opt of periodOptions" [value]="opt.value">{{ opt.label }}</option>
+      </select>
+    </div>
+  </header>
+
+  <div *ngIf="errorMessage" class="storage-alert storage-alert--error">{{ errorMessage }}</div>
+  <p *ngIf="loading" class="storage-loading">Chargement des indicateurs…</p>
+
+  <!-- Ligne 1 : KPI -->
+  <div class="storage-kpi-row" role="region" aria-label="Indicateurs du stockage">
+    <article class="kpi-card kpi-card--space">
+      <div class="kpi-card__top">
+        <div class="kpi-icon kpi-icon--gold" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <ellipse cx="12" cy="5" rx="9" ry="3"/>
+            <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/>
+            <path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/>
+          </svg>
+        </div>
+        <span class="kpi-badge">{{ usedPercent | number:'1.2-2' }}%</span>
+      </div>
+      <span class="kpi-label">Espace utilisé</span>
+      <span class="kpi-value kpi-value--compact">{{ usedSpaceLabel }}</span>
+      <div class="kpi-progress">
+        <div class="kpi-progress__fill" [style.width.%]="usedPercent"></div>
+      </div>
+      <span class="kpi-sub" *ngIf="statsCapacityFromServer">Capacité serveur (VPS)</span>
+      <span class="kpi-sub" *ngIf="!statsCapacityFromServer">Quota GED — 500 GB</span>
+    </article>
+
+    <article class="kpi-card">
+      <div class="kpi-card__top">
+        <div class="kpi-icon kpi-icon--blue" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+            <polyline points="14 2 14 8 20 8"/>
+          </svg>
+        </div>
+      </div>
+      <span class="kpi-label">Objets stockés</span>
+      <span class="kpi-value">{{ documentsStoredLabel }}</span>
+      <span class="kpi-sub">Fichiers présents dans MinIO</span>
+    </article>
+
+    <article class="kpi-card">
+      <div class="kpi-card__top">
+        <div class="kpi-icon kpi-icon--purple" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M7 16V4m0 0L3 8m4-4 4 4"/>
+            <path d="M17 8v12m0 0 4-4m-4 4-4-4"/>
+          </svg>
+        </div>
+      </div>
+      <span class="kpi-label">Conversions réalisées</span>
+      <span class="kpi-value">{{ conversionsLabel }}</span>
+      <span class="kpi-sub">Versions issues du module Documents</span>
+    </article>
+
+    <article class="kpi-card">
+      <div class="kpi-card__top">
+        <div class="kpi-icon kpi-icon--green" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"/>
+            <polyline points="12 6 12 12 16 14"/>
+          </svg>
+        </div>
+      </div>
+      <span class="kpi-label">Dernière activité</span>
+      <ng-container *ngIf="lastActivityAt; else noActivity">
+        <span class="kpi-value kpi-value--date">{{ lastActivityAt | date:'dd/MM/yyyy - HH:mm' }}</span>
+        <span class="kpi-sub kpi-sub--accent">{{ formatRelativeActivity(lastActivityAt) }}</span>
+      </ng-container>
+      <ng-template #noActivity>
+        <span class="kpi-value">—</span>
+        <span class="kpi-sub">Aucune opération enregistrée</span>
+      </ng-template>
+    </article>
+  </div>
+
+  <!-- Ligne 2 : graphiques + activité -->
+  <div class="storage-analytics-row" *ngIf="statsLoaded">
+    <article class="analytics-card">
+      <h2 class="analytics-card__title">Utilisation de l'espace</h2>
+      <div class="analytics-card__body analytics-card__body--donut">
+        <div class="donut-chart">
+          <div class="donut-chart__ring" [ngStyle]="spaceDonutStyle">
+            <div class="donut-chart__hole">
+              <span class="donut-chart__pct">{{ usedPercent | number:'1.2-2' }}%</span>
+              <span class="donut-chart__pct-label">Utilisé</span>
+            </div>
+          </div>
+        </div>
+        <ul class="donut-legend">
+          <li>
+            <span class="donut-legend__dot donut-legend__dot--used"></span>
+            <span class="donut-legend__label">Utilisé</span>
+            <span class="donut-legend__value">{{ formatBytes(usedStorageBytes) }}</span>
+          </li>
+          <li>
+            <span class="donut-legend__dot donut-legend__dot--free"></span>
+            <span class="donut-legend__label">Libre</span>
+            <span class="donut-legend__value">{{ formatBytes(freeStorageBytes) }}</span>
+          </li>
+        </ul>
+      </div>
+      <div class="analytics-card__footer">
+        <div class="footer-stat-box">
+          <span class="footer-stat-box__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+              <path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/>
+            </svg>
+          </span>
+          <div>
+            <span class="footer-stat-box__label">Espace libre estimé</span>
+            <span class="footer-stat-box__value">{{ freeSpaceLabel }}</span>
+          </div>
+        </div>
+      </div>
+    </article>
+
+    <article class="analytics-card">
+      <h2 class="analytics-card__title">Objets par type</h2>
+      <div class="analytics-card__body analytics-card__body--donut">
+        <div class="donut-chart">
+          <div class="donut-chart__ring" [style.background]="typeDonutGradient">
+            <div class="donut-chart__hole">
+              <span class="donut-chart__pct">{{ typeTotal }}</span>
+              <span class="donut-chart__pct-label">Total</span>
+            </div>
+          </div>
+        </div>
+        <ul class="donut-legend donut-legend--types">
+          <li *ngFor="let slice of typeSlices">
+            <span class="donut-legend__dot" [style.background]="slice.color"></span>
+            <span class="donut-legend__label">{{ slice.label }}</span>
+            <span class="donut-legend__value">{{ slice.count }} ({{ slice.percent }}%)</span>
+          </li>
+        </ul>
+      </div>
+      <div class="analytics-card__link-row">
+        <a routerLink="/documents" class="analytics-link">
+          Voir tous les objets
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+        </a>
+      </div>
+    </article>
+
+    <article class="analytics-card analytics-card--activity">
+      <h2 class="analytics-card__title">Activité récente</h2>
+      <div class="activity-list" *ngIf="visibleActivities.length; else noRecentActivity">
+        <div class="activity-item" *ngFor="let act of visibleActivities">
+          <div class="activity-item__icon" [class.activity-item__icon--conversion]="act.kind === 'conversion'" aria-hidden="true">
+            <svg *ngIf="act.kind === 'upload'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+              <path d="M12 19V5"/><polyline points="5 12 12 5 19 12"/>
+            </svg>
+            <svg *ngIf="act.kind === 'conversion'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+              <path d="M7 16V4m0 0L3 8m4-4 4 4"/>
+              <path d="M17 8v12m0 0 4-4m-4 4-4-4"/>
+            </svg>
+          </div>
+          <div class="activity-item__content">
+            <span class="activity-item__title">{{ act.title }}</span>
+            <span class="activity-item__file">{{ act.fileName }}</span>
+          </div>
+          <div class="activity-item__meta">
+            <span class="activity-item__time">{{ formatActivityTime(act.at) }}</span>
+            <span class="activity-item__relative">{{ formatRelativeActivity(act.at) }}</span>
+          </div>
+        </div>
+      </div>
+      <ng-template #noRecentActivity>
+        <p class="activity-empty">Aucune activité sur la période sélectionnée.</p>
+      </ng-template>
+      <div class="analytics-card__link-row" *ngIf="filteredActivities.length > 4">
+        <button type="button" class="analytics-link analytics-link--btn" (click)="toggleShowAllActivity()">
+          {{ showAllActivity ? 'Réduire' : 'Voir toute l\'activité' }}
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+      </div>
+    </article>
+  </div>
+</div>

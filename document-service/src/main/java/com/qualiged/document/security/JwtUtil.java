@@ -43,4 +43,18 @@ public class JwtUtil {
             throw new UnauthorizedException("Token JWT invalide ou expiré");
         }
     }
+
+    public String extractRole(String token) {
+        try {
+            Claims claims = Jwts.parserBuilder()
+                    .setSigningKey(getSigningKey())
+                    .build()
+                    .parseClaimsJws(token)
+                    .getBody();
+            Object roleClaim = claims.get("role");
+            return roleClaim != null ? roleClaim.toString().trim() : "";
+        } catch (Exception e) {
+            throw new UnauthorizedException("Token JWT invalide ou expiré");
+        }
+    }
 }

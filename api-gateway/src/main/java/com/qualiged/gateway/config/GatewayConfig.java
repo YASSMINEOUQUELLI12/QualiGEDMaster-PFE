@@ -1,5 +1,6 @@
 package com.qualiged.gateway.config;
 
+import com.qualiged.gateway.filter.AdminRoleGatewayFilter;
 import com.qualiged.gateway.filter.JwtAuthenticationFilter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -13,6 +14,9 @@ public class GatewayConfig {
 
     @Autowired
     private JwtAuthenticationFilter jwtAuthenticationFilter;
+
+    @Autowired
+    private AdminRoleGatewayFilter adminRoleGatewayFilter;
 
     @Value("${gateway.uri.auth}")
     private String authUri;
@@ -31,6 +35,15 @@ public class GatewayConfig {
 
     @Value("${gateway.uri.metadata}")
     private String metadataUri;
+
+    @Value("${gateway.uri.storage}")
+    private String storageUri;
+
+    @Value("${gateway.uri.conversion}")
+    private String conversionUri;
+
+    @Value("${gateway.uri.ai-summary}")
+    private String aiSummaryUri;
 
     @Bean
     public RouteLocator customRouteLocator(RouteLocatorBuilder builder) {
@@ -87,6 +100,28 @@ public class GatewayConfig {
                                 .stripPrefix(1)
                                 .filter(jwtAuthenticationFilter.apply(new JwtAuthenticationFilter.Config())))
                         .uri(metadataUri))
+
+                .route("storage-service", r -> r
+                        .path("/api/storage/**")
+                        .filters(f -> f
+                                .stripPrefix(1)
+                                .filter(jwtAuthenticationFilter.apply(new JwtAuthenticationFilter.Config()))
+                                .filter(adminRoleGatewayFilter.apply(new AdminRoleGatewayFilter.Config())))
+                        .uri(storageUri))
+
+                .route("conversion-service", r -> r
+                        .path("/api/conversions/**")
+                        .filters(f -> f
+                                .stripPrefix(1)
+                                .filter(jwtAuthenticationFilter.apply(new JwtAuthenticationFilter.Config())))
+                        .uri(conversionUri))
+
+                .route("ai-summary-service", r -> r
+                        .path("/api/ai-summary/**")
+                        .filters(f -> f
+                                .stripPrefix(1)
+                                .filter(jwtAuthenticationFilter.apply(new JwtAuthenticationFilter.Config())))
+                        .uri(aiSummaryUri))
 
                 .build();
     }

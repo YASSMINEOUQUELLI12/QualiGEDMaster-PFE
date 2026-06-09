@@ -20,7 +20,28 @@ export class ConversionService {
   /**
    * Envoie un fichier au microservice conversion et retourne le fichier converti.
    */
-  convertFile(file: File, targetFormat: 'PDF' | 'DOCX' | 'XLSX'): Observable<ConvertedFileResult> {
+  /** Indication affichée pendant l’attente (LibreOffice / OCR). */
+  waitHint(
+    file: File,
+    targetFormat: 'PDF' | 'DOCX' | 'XLSX' | 'JPG' | 'PNG' | 'TXT' | 'HTML' | 'CSV'
+  ): string {
+    const name = file.name.toLowerCase();
+    if (name.endsWith('.pdf') && targetFormat === 'XLSX') {
+      return 'PDF → Excel : 2 à 5 min (plusieurs étapes LibreOffice)…';
+    }
+    if (name.endsWith('.pdf') && targetFormat === 'DOCX') {
+      return 'PDF → Word : 1 à 3 min…';
+    }
+    if (name.endsWith('.pdf') && (targetFormat === 'TXT' || targetFormat === 'JPG' || targetFormat === 'PNG')) {
+      return 'PDF → export : 1 à 3 min…';
+    }
+    return 'Conversion en cours (20 s à 2 min, 1re fois souvent plus longue)…';
+  }
+
+  convertFile(
+    file: File,
+    targetFormat: 'PDF' | 'DOCX' | 'XLSX' | 'JPG' | 'PNG' | 'TXT' | 'HTML' | 'CSV'
+  ): Observable<ConvertedFileResult> {
     const formData = new FormData();
     formData.append('file', file);
     formData.append('targetFormat', targetFormat);
@@ -114,8 +135,12 @@ export class ConversionService {
     return quotedMatch?.[1] || null;
   }
 
-  private suggestOutputName(originalName: string, targetFormat: 'PDF' | 'DOCX' | 'XLSX'): string {
+  private suggestOutputName(
+    originalName: string,
+    targetFormat: 'PDF' | 'DOCX' | 'XLSX' | 'JPG' | 'PNG' | 'TXT' | 'HTML' | 'CSV'
+  ): string {
     const base = originalName.replace(/\.[^/.]+$/, '');
-    return `${base}.${targetFormat.toLowerCase()}`;
+    const ext = targetFormat.toLowerCase();
+    return `${base}.${ext}`;
   }
 }

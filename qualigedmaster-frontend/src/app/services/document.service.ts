@@ -1,14 +1,28 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, from, throwError } from 'rxjs';
+import { catchError, map, switchMap } from 'rxjs/operators';
+import { StorageService } from './storage.service';
+
+export interface DocumentDownloadResult {
+  blob: Blob;
+  contentType: string | null;
+  status: number;
+  url: string;
+}
 
 export type DocumentStatus = 'EN_ATTENTE' | 'VALIDE' | 'REJETE' | 'ARCHIVE';
+
+export type VersionOrigin = 'INITIAL' | 'REPLACEMENT' | 'CONVERSION';
 
 export interface DocumentVersion {
   id: number;
   versionNumber: number;
   fileName: string;
   uploadedAt: string;
+  versionOrigin?: VersionOrigin | null;
+  conversionTargetFormat?: string | null;
+  derivedFromVersionNumber?: number | null;
 }
 
 export interface DocumentModel {
@@ -22,9 +36,13 @@ export interface DocumentModel {
   statut: DocumentStatus;
   currentVersion: number;
   currentFileName: string | null;
+  storageObjectKey?: string | null;
+  storageBucket?: string | null;
   validationComment?: string | null;
   validationDate?: string | null;
   deleted?: boolean;
+  sourceDocumentId?: number | null;
+  conversionTargetFormat?: string | null;
   /** Présent lors d'une recherche FULLTEXT côté API */
   relevanceScore?: number | null;
   versions: DocumentVersion[];
@@ -44,7 +62,10 @@ export interface DocumentSearchResponse {
 export class DocumentService {
   private readonly apiUrl = '/api/documents';
 
-  constructor(private http: HttpClient) {}
+  constructor(
+    private http: HttpClient,
+    private storageService: StorageService
+  ) {}
 
   getDocuments(filters?: {
     title?: string;
@@ -112,6 +133,17 @@ export class DocumentService {
     return this.http.post<DocumentModel>(`${this.apiUrl}/upload`, formData, { headers: this.buildHeaders() });
   }
 
+  registerConvertedDocument(sourceDocumentId: number, file: File, targetFormat: string): Observable<DocumentModel> {
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('targetFormat', targetFormat);
+    return this.http
+      .post<DocumentModel>(`${this.apiUrl}/${sourceDocumentId}/register-converted`, formData, {
+        headers: this.buildHeaders()
+      })
+      .pipe(catchError((err) => this.mapDownloadError(err)));
+  }
+
   changeStatus(id: number, statut: DocumentStatus, validationComment?: string): Observable<DocumentModel> {
     return this.http.patch<DocumentModel>(`${this.apiUrl}/${id}/status`, { statut, validationComment }, { headers: this.buildHeaders() });
   }
@@ -133,11 +165,111 @@ export class DocumentService {
   }
 
   downloadDocument(id: number): Observable<Blob> {
-    return this.http.get(`${this.apiUrl}/${id}/download`, { headers: this.buildHeaders(), responseType: 'blob' });
+    return this.downloadDocumentWithMeta(id).pipe(map((r) => r.blob));
+  }
+
+  /**
+   * Télécharge le fichier source pour une conversion : MinIO direct si possible, sinon document-service.
+   */
+  downloadSourceForConversion(doc: DocumentModel): Observable<Blob> {
+    const storageKey = doc.storageObjectKey?.trim();
+    if (storageKey && this.storageService.isDocumentStorageFile(storageKey)) {
+      return this.storageService.downloadFile(storageKey).pipe(
+        catchError((storageErr) =>
+          from(this.extractHttpErrorMessage(storageErr)).pipe(
+            switchMap((storageMsg) => {
+              console.warn('[Conversion] téléchargement MinIO échoué, repli document-service:', storageMsg);
+              return this.downloadDocument(doc.id);
+            })
+          )
+        )
+      );
+    }
+    return this.downloadDocument(doc.id);
   }
 
   downloadVersion(documentId: number, versionId: number): Observable<Blob> {
-    return this.http.get(`${this.apiUrl}/${documentId}/versions/${versionId}/download`, { headers: this.buildHeaders(), responseType: 'blob' });
+    return this.downloadVersionWithMeta(documentId, versionId).pipe(map((r) => r.blob));
+  }
+
+  /** Téléchargement avec métadonnées HTTP (aperçu / diagnostic). */
+  downloadDocumentWithMeta(id: number): Observable<DocumentDownloadResult> {
+    const url = `${this.apiUrl}/${id}/download`;
+    return this.http
+      .get(url, { headers: this.buildHeaders(), responseType: 'blob', observe: 'response' })
+      .pipe(
+        map((res) => ({
+          blob: res.body ?? new Blob(),
+          contentType: res.headers.get('Content-Type'),
+          status: res.status,
+          url
+        })),
+        catchError((err) => this.mapDownloadError(err))
+      );
+  }
+
+  downloadVersionWithMeta(documentId: number, versionId: number): Observable<DocumentDownloadResult> {
+    const url = `${this.apiUrl}/${documentId}/versions/${versionId}/download`;
+    return this.http
+      .get(url, { headers: this.buildHeaders(), responseType: 'blob', observe: 'response' })
+      .pipe(
+        map((res) => ({
+          blob: res.body ?? new Blob(),
+          contentType: res.headers.get('Content-Type'),
+          status: res.status,
+          url
+        })),
+        catchError((err) => this.mapDownloadError(err))
+      );
+  }
+
+  private mapDownloadError(err: unknown): Observable<never> {
+    return from(this.extractHttpErrorMessage(err)).pipe(
+      switchMap((message) => throwError(() => new Error(message)))
+    );
+  }
+
+  private async extractHttpErrorMessage(err: unknown): Promise<string> {
+    const anyErr = err as { error?: unknown; message?: string; status?: number };
+    if (anyErr?.error instanceof Blob) {
+      try {
+        const text = await anyErr.error.text();
+        if (text) {
+          try {
+            const json = JSON.parse(text) as { message?: string };
+            if (json.message) {
+              return json.message;
+            }
+          } catch {
+            return text;
+          }
+        }
+      } catch {
+        /* ignore */
+      }
+    }
+    if (typeof anyErr?.error === 'object' && anyErr?.error !== null && 'message' in (anyErr.error as object)) {
+      const msg = (anyErr.error as { message?: string }).message;
+      if (msg) {
+        return msg;
+      }
+    }
+    if (anyErr?.status === 404) {
+      return 'Fichier introuvable. Vérifiez qu’un fichier a bien été uploadé pour ce document.';
+    }
+    if (anyErr?.status === 0) {
+      return 'Impossible de joindre le service documents (timeout ou serveur arrêté). Relancez Docker : docker compose up -d document-service storage-service api-gateway';
+    }
+    if (anyErr?.status === 502 || anyErr?.status === 503) {
+      return 'Service documents ou stockage MinIO indisponible. Vérifiez que document-service et storage-service sont démarrés.';
+    }
+    if (anyErr?.status === 504) {
+      return 'Délai dépassé lors du téléchargement du fichier source. Redémarrez les conteneurs Docker puis réessayez.';
+    }
+    if (anyErr?.status === 401) {
+      return 'Session expirée — reconnectez-vous puis relancez la conversion.';
+    }
+    return anyErr?.message || 'Erreur lors du téléchargement';
   }
 
   private buildHeaders(): HttpHeaders {

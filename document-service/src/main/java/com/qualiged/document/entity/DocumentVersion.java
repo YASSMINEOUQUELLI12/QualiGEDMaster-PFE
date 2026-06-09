@@ -1,6 +1,8 @@
 package com.qualiged.document.entity;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
@@ -50,6 +52,18 @@ public class DocumentVersion {
 
     @Column(nullable = false)
     private LocalDateTime uploadedAt;
+
+    @Column(name = "version_origin")
+    @Enumerated(EnumType.STRING)
+    private VersionOrigin versionOrigin;
+
+    /** Format cible lorsque la version provient d'une conversion (ex. PDF, DOCX). */
+    @Column(name = "conversion_target_format")
+    private String conversionTargetFormat;
+
+    /** Numéro de version source ayant servi de base à cette version dérivée. */
+    @Column(name = "derived_from_version_number")
+    private Integer derivedFromVersionNumber;
 
     // Backward compatibility for legacy schema variants requiring created_at.
     @Column(name = "created_at")

@@ -109,6 +109,38 @@ html, body {
   background: rgba(184, 134, 11, 0.7);
 }
 
+/* Tooltip flottant — boutons d’actions (position fixed, hors du tableau) */
+.doc-action-tip-float {
+  position: fixed;
+  z-index: 10000;
+  padding: 6px 11px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1.25;
+  white-space: nowrap;
+  color: #5d4037;
+  background: linear-gradient(145deg, #ffffff 0%, #faf8f4 100%);
+  border: 1px solid rgba(201, 151, 0, 0.45);
+  box-shadow:
+    0 8px 20px rgba(93, 64, 55, 0.14),
+    0 0 0 1px rgba(255, 255, 255, 0.9) inset;
+  pointer-events: none;
+  animation: doc-action-tip-in 0.16s ease forwards;
+}
+
+@keyframes doc-action-tip-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, calc(-100% + 4px));
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -100%);
+  }
+}
+
 /* Models Manager (admin) utile pour les enfants du router-outlet */
 .mm-page-head {
   display: flex;

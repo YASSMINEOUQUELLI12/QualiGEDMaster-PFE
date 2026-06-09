@@ -4,6 +4,10 @@
 # Démarrage : docker compose up -d --build
 # Arrêt      : docker compose down
 #
+# Sur Windows, les microservices Spring mettent ~7–10 min au 1er démarrage.
+# L’api-gateway attend seulement que les conteneurs soient démarrés (pas healthy).
+# Après `docker compose up -d`, attendre puis : docker compose ps
+#
 # MySQL dans Docker écoute sur le port 3306 à l’intérieur du réseau : utiliser mysql:3306 dans les JDBC.
 
 services:
@@ -11,8 +15,11 @@ services:
     image: mysql:8.0
     environment:
       MYSQL_ROOT_PASSWORD: root
+    # Port hôte 3308 pour éviter le conflit avec MariaDB/MySQL Workbench sur 3307
     ports:
-      - "3307:3306"
+      - "3308:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot"]
       interval: 5s
@@ -32,6 +39,20 @@ services:
       timeout: 5s
       retries: 10
       start_period: 5s
+    networks:
+      - qualiged-network
+
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    volumes:
+      - minio-data:/data
     networks:
       - qualiged-network
 
@@ -82,7 +103,7 @@ services:
     ports:
       - "8088:8088"
     environment:
-      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3307/metadata-service-db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/metadata-service-db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
       SPRING_DATASOURCE_USERNAME: root
       SPRING_DATASOURCE_PASSWORD: root
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
@@ -97,10 +118,10 @@ services:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/127.0.0.1/8088'"]
-      interval: 10s
-      timeout: 5s
-      retries: 12
-      start_period: 120s
+      interval: 15s
+      timeout: 10s
+      retries: 24
+      start_period: 480s
     networks:
       - qualiged-network
 
@@ -111,7 +132,7 @@ services:
     ports:
       - "8081:8081"
     environment:
-      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3307/auth-service-db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/auth-service-db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
       SPRING_DATASOURCE_USERNAME: root
       SPRING_DATASOURCE_PASSWORD: root
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
@@ -124,10 +145,10 @@ services:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/127.0.0.1/8081'"]
-      interval: 10s
-      timeout: 5s
-      retries: 12
-      start_period: 120s
+      interval: 15s
+      timeout: 10s
+      retries: 24
+      start_period: 480s
     networks:
       - qualiged-network
 
@@ -138,7 +159,7 @@ services:
     ports:
       - "8082:8082"
     environment:
-      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3307/user-service-db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/user-service-db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
       SPRING_DATASOURCE_USERNAME: root
       SPRING_DATASOURCE_PASSWORD: root
       AUTH_SERVICE_URL: http://auth-service:8081
@@ -147,10 +168,10 @@ services:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/127.0.0.1/8082'"]
-      interval: 10s
-      timeout: 5s
-      retries: 12
-      start_period: 120s
+      interval: 15s
+      timeout: 10s
+      retries: 24
+      start_period: 480s
     networks:
       - qualiged-network
 
@@ -160,21 +181,29 @@ services:
       dockerfile: document-service/Dockerfile
     ports:
       - "8083:8083"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     environment:
-      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3307/document-service-db?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC
+      # MariaDB locale (Workbench port 3307) — même base que le dev local application.yml
+      SPRING_DATASOURCE_URL: jdbc:mysql://host.docker.internal:3307/qualiged_document?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
       SPRING_DATASOURCE_USERNAME: root
       SPRING_DATASOURCE_PASSWORD: root
+      JWT_SECRET: qualigedSecretKey2024QualiGEDMasterPlateformeProjectJWTSecretKey
+      STORAGE_SERVICE_URL: http://storage-service:8090
+      STORAGE_ENABLED: "true"
     volumes:
       - document-uploads:/app/uploads
     depends_on:
-      mysql:
+      storage-service:
         condition: service_healthy
+      minio:
+        condition: service_started
     healthcheck:
       test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/127.0.0.1/8083'"]
-      interval: 10s
-      timeout: 5s
-      retries: 12
-      start_period: 120s
+      interval: 15s
+      timeout: 10s
+      retries: 24
+      start_period: 480s
     networks:
       - qualiged-network
 
@@ -185,7 +214,7 @@ services:
     ports:
       - "8084:8084"
     environment:
-      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3307/workflow-service-db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/workflow-service-db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
       SPRING_DATASOURCE_USERNAME: root
       SPRING_DATASOURCE_PASSWORD: root
     depends_on:
@@ -193,10 +222,10 @@ services:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/127.0.0.1/8084'"]
-      interval: 10s
-      timeout: 5s
+      interval: 15s
+      timeout: 10s
       retries: 24
-      start_period: 180s
+      start_period: 480s
     networks:
       - qualiged-network
 
@@ -211,14 +240,39 @@ services:
         condition: service_healthy
     environment:
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
-      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3307/notifications_service_db?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/notifications_service_db?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC
       SPRING_DATASOURCE_USERNAME: root
       SPRING_DATASOURCE_PASSWORD: root
     healthcheck:
       test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/127.0.0.1/8085'"]
-      interval: 10s
-      timeout: 5s
-      retries: 12
+      interval: 15s
+      timeout: 10s
+      retries: 24
+      start_period: 480s
+    networks:
+      - qualiged-network
+
+  ai-summary-service:
+    build:
+      context: .
+      dockerfile: ai-summary/ai-summary-service/Dockerfile
+    ports:
+      - "8089:8089"
+    environment:
+      OLLAMA_BASE_URL: http://host.docker.internal:11434
+      OLLAMA_MODEL: llama3.2:1b
+      AI_SUMMARY_MAX_PDF_PAGES: "0"
+      AI_SUMMARY_READ_TIMEOUT: "600"
+      AI_SUMMARY_PING_TIMEOUT: "20"
+      AI_SUMMARY_SERVLET_TIMEOUT_MS: "900000"
+      AI_SUMMARY_MAX_HEADINGS: "150"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/127.0.0.1/8089'"]
+      interval: 15s
+      timeout: 10s
+      retries: 24
       start_period: 120s
     networks:
       - qualiged-network
@@ -237,10 +291,10 @@ services:
       - conversion-input:/data/in:ro
     healthcheck:
       test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/127.0.0.1/8086'"]
-      interval: 10s
-      timeout: 5s
-      retries: 12
-      start_period: 120s
+      interval: 15s
+      timeout: 10s
+      retries: 24
+      start_period: 480s
     networks:
       - qualiged-network
 
@@ -251,18 +305,23 @@ services:
     ports:
       - "8090:8090"
     environment:
-      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3307/storage-service-db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/storage-service-db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
       SPRING_DATASOURCE_USERNAME: root
       SPRING_DATASOURCE_PASSWORD: root
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_ACCESS_KEY: minioadmin
+      MINIO_SECRET_KEY: minioadmin
     depends_on:
       mysql:
         condition: service_healthy
+      minio:
+        condition: service_started
     healthcheck:
       test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/127.0.0.1/8090'"]
-      interval: 10s
-      timeout: 5s
-      retries: 12
-      start_period: 120s
+      interval: 15s
+      timeout: 10s
+      retries: 24
+      start_period: 480s
     networks:
       - qualiged-network
 
@@ -273,7 +332,7 @@ services:
     ports:
       - "8091:8091"
     environment:
-      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3307/security-service-db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/security-service-db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
       SPRING_DATASOURCE_USERNAME: root
       SPRING_DATASOURCE_PASSWORD: root
     depends_on:
@@ -281,10 +340,10 @@ services:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/127.0.0.1/8091'"]
-      interval: 10s
-      timeout: 5s
-      retries: 12
-      start_period: 120s
+      interval: 15s
+      timeout: 10s
+      retries: 24
+      start_period: 480s
     networks:
       - qualiged-network
 
@@ -301,26 +360,20 @@ services:
       GATEWAY_URI_WORKFLOW: http://workflow-service:8084
       GATEWAY_URI_NOTIFICATION: http://notification-service:8085
       GATEWAY_URI_CONVERSION: http://conversion-service:8086
+      GATEWAY_URI_AI_SUMMARY: http://ai-summary-service:8089
       GATEWAY_URI_METADATA: http://metadata-service:8088
+      GATEWAY_URI_STORAGE: http://storage-service:8090
     depends_on:
-      auth-service:
-        condition: service_healthy
-      user-service:
-        condition: service_healthy
-      document-service:
-        condition: service_healthy
-      workflow-service:
-        condition: service_healthy
-      notification-service:
-        condition: service_healthy
-      conversion-service:
-        condition: service_healthy
-      metadata-service:
-        condition: service_healthy
-      storage-service:
-        condition: service_healthy
-      security-service:
-        condition: service_healthy
+      - auth-service
+      - user-service
+      - document-service
+      - workflow-service
+      - notification-service
+      - conversion-service
+      - ai-summary-service
+      - metadata-service
+      - storage-service
+      - security-service
     networks:
       - qualiged-network
 
@@ -329,6 +382,8 @@ networks:
     driver: bridge
 
 volumes:
+  mysql-data:
   conversion-output:
   conversion-input:
   document-uploads:
+  minio-data:

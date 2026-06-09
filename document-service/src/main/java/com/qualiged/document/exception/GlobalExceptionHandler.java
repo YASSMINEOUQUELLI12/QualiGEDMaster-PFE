@@ -38,10 +38,19 @@ public class GlobalExceptionHandler {
         return ResponseEntity.badRequest().body(error(ex.getMessage()));
     }
 
+    @ExceptionHandler(RuntimeException.class)
+    public ResponseEntity<Map<String, String>> handleRuntime(RuntimeException ex) {
+        String message = ex.getMessage() != null ? ex.getMessage() : "Erreur interne";
+        if (message.contains("MinIO") || message.contains("storage-service")) {
+            return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(error(message));
+        }
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(error(message));
+    }
+
     @ExceptionHandler({MaxUploadSizeExceededException.class, MultipartException.class})
     public ResponseEntity<Map<String, String>> handleMultipart(Exception ex) {
         return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE)
-                .body(error("Fichier invalide ou trop volumineux (max 10MB)"));
+                .body(error("Fichier invalide ou trop volumineux (max 50MB)"));
     }
 
     @ExceptionHandler(Exception.class)

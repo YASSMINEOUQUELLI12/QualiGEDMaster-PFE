@@ -22,9 +22,14 @@ public class DocumentResponse {
     private DocumentStatus statut;
     private Integer currentVersion;
     private String currentFileName;
+    /** Clé objet MinIO (sans préfixe minio:), pour l’UI Storage. */
+    private String storageObjectKey;
     private String validationComment;
     private LocalDateTime validationDate;
     private boolean deleted;
+    /** Document source si ce fichier provient d'une conversion. */
+    private Long sourceDocumentId;
+    private String conversionTargetFormat;
     /**
      * MySQL MATCH ... AGAINST relevance when the list was built with full-text search; omitted otherwise.
      */

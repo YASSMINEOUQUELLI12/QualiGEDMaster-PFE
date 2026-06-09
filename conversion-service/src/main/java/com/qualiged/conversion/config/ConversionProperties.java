@@ -38,6 +38,23 @@ public class ConversionProperties {
     private int processTimeoutSeconds = 120;
 
     /**
+     * Répertoire de profil LO partagé (évite la recréation du profil utilisateur à chaque invocation).
+     */
+    private String libreofficeProfileDirectory = "/tmp/lo-conversion-profile";
+
+    /**
+     * Garde un processus {@code soffice --accept=socket…} actif pour réutiliser l'instance (beaucoup plus rapide en Docker).
+     */
+    private boolean libreofficeListenerEnabled = true;
+
+    private int libreofficeListenerPort = 8100;
+
+    /**
+     * Délai après démarrage du listener avant d'accepter des conversions (initialisation LO).
+     */
+    private int libreofficeListenerWarmupSeconds = 4;
+
+    /**
      * If non-empty, {@code sourcePath} must resolve under one of these roots (canonical paths).
      * Empty = no restriction (development only).
      */

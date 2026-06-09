@@ -4,12 +4,15 @@ import { LoginComponent } from './login/login.component';
 import { RegisterComponent } from './register/register.component';
 import { DashboardComponent } from './dashboard/dashboard.component';
 import { DocumentsComponent } from './documents/documents.component';
+import { StorageComponent } from './storage/storage.component';
+import { MainLayoutComponent } from './layout/main-layout/main-layout.component';
 import { authGuardFn } from './guards/auth.guard';
 import { AdminGuard } from './guards/admin.guard';
 import { UserListComponent } from './users/user-list/user-list.component';
 import { UserFormComponent } from './users/user-form/user-form.component';
 import { UserProfileComponent } from './users/user-profile/user-profile.component';
 import { AdminApprovalComponent } from './admin-approval/admin-approval.component';
+import { AiSummaryComponent } from './ai-summary/ai-summary.component';
 
 // Content Types
 import { ContentTypeListComponent } from './metadata/content-types/content-type-list/content-type-list.component';
@@ -31,7 +34,16 @@ export const routes: Routes = [
 
   // Protected routes
   { path: 'dashboard', component: DashboardComponent, canActivate: [authGuardFn] },
-  { path: 'documents', component: DocumentsComponent, canActivate: [authGuardFn] },
+  {
+    path: '',
+    component: MainLayoutComponent,
+    canActivate: [authGuardFn],
+    children: [
+      { path: 'documents', component: DocumentsComponent },
+      { path: 'storage', component: StorageComponent, canActivate: [AdminGuard] }
+    ]
+  },
+  { path: 'ai-summary', component: AiSummaryComponent, canActivate: [authGuardFn] },
 
   // Admin Routes
   { path: 'admin/approvals', component: AdminApprovalComponent, canActivate: [authGuardFn, AdminGuard] },

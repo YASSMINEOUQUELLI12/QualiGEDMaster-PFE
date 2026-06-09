@@ -1,0 +1,94 @@
+<div class="dashboard-layout">
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <div class="logo-box">
+        <img src="/assets/logo.jpg" alt="Logo" class="logo">
+      </div>
+      <span class="brand-name">QualiGEDMaster</span>
+    </div>
+    <nav class="sidebar-nav">
+      <a routerLink="/dashboard" class="nav-item">
+        <span class="nav-icon">📊</span>
+        <span class="nav-label">Tableau de bord</span>
+      </a>
+      <a routerLink="/documents" class="nav-item">
+        <span class="nav-icon">📄</span>
+        <span class="nav-label">Documents</span>
+      </a>
+      <a routerLink="/ai-summary" class="nav-item active">
+        <span class="nav-icon">✨</span>
+        <span class="nav-label">Résumé IA</span>
+      </a>
+    </nav>
+  </aside>
+
+  <main class="main-content">
+    <div class="content-wrapper ai-summary-page">
+      <div class="content-header">
+        <h1>Résumé IA</h1>
+        <p>Générez un résumé intelligent à partir d’un document PDF (Ollama + Llama3).</p>
+      </div>
+
+      <div *ngIf="errorMessage" class="alert-error">{{ errorMessage }}</div>
+      <div *ngIf="copySuccess" class="alert-success">Résumé copié dans le presse-papiers.</div>
+
+      <section class="ai-panel upload-panel">
+        <div class="section-header">
+          <h3>Document PDF</h3>
+        </div>
+        <div class="upload-zone">
+          <input
+            id="ai-summary-file"
+            type="file"
+            accept="application/pdf,.pdf"
+            class="file-input-hidden"
+            (change)="onFileSelected($event)"
+            [disabled]="isLoading"
+          />
+          <label for="ai-summary-file" class="upload-label" [class.upload-label--disabled]="isLoading">
+            <span class="upload-icon" aria-hidden="true">📄</span>
+            <span class="upload-title">Charger un PDF</span>
+            <span class="upload-hint">Tous les PDF sont acceptés — l'analyse peut prendre plusieurs minutes sur les gros fichiers</span>
+            <span class="upload-filename" *ngIf="selectedFileName">{{ selectedFileName }} ({{ selectedFileSizeLabel }})</span>
+          </label>
+        </div>
+        <div class="actions-row">
+          <button
+            type="button"
+            class="btn-generate"
+            (click)="generateSummary()"
+            [disabled]="isLoading || !selectedFile"
+          >
+            <span class="btn-icon" aria-hidden="true">✨</span>
+            <span *ngIf="!isLoading">Générer le résumé</span>
+            <span *ngIf="isLoading">Génération en cours…</span>
+          </button>
+        </div>
+        <div class="loader-row" *ngIf="isLoading">
+          <span class="loader-spinner" aria-hidden="true"></span>
+          <p class="loader-text">{{ loadingHint || 'Traitement en cours…' }}</p>
+        </div>
+      </section>
+
+      <section class="ai-panel result-panel" *ngIf="summary">
+        <div class="section-header">
+          <h3>Résumé généré</h3>
+        </div>
+        <div class="result-card">
+          <p class="result-summary">{{ summary }}</p>
+          <div class="result-meta">
+            <span class="meta-item"><strong>{{ characterCount }}</strong> caractères</span>
+            <span class="meta-sep" aria-hidden="true">•</span>
+            <span class="meta-item" *ngIf="generatedAt">
+              Généré le {{ generatedAt | date:'dd/MM/yyyy' }} à {{ generatedAt | date:'HH:mm' }}
+            </span>
+          </div>
+          <div class="result-actions">
+            <button type="button" class="btn-outline" (click)="copySummary()">Copier</button>
+            <button type="button" class="btn-outline" (click)="downloadSummary()">Télécharger</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
